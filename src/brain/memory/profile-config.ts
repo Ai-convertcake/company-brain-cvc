@@ -3,23 +3,24 @@ import type { ProfileBucketDef } from "@repo/db/schema/common"
 // Company Brain memory-model config: the memory buckets offered to ingestion
 // plus the per-scope entity context that steers tagged Slack memory ingestion.
 
-// Capture policy woven into every tag's entity context: infer from behaviour,
+// Capture policy woven into every tag's entity context: stated facts only,
 // decay-unless-reinforced, durable-vs-transient. Lives here, not org filterPrompt.
 export const BRAIN_CAPTURE_POLICY = [
-	"Capture durable, future-useful knowledge — decisions and the reasoning behind them, ownership and who is responsible for what, commitments and their status/blockers, status changes, resolved canonical answers to recurring questions, and constraints. Keep these permanent (no forget horizon).",
-	"Infer freely from behavior and repeated patterns — you do NOT need someone to state something explicitly. An observed pattern is a valid memory.",
+	"Capture durable knowledge about Convert Cake's clients and work: decisions and the reasons behind them, who owns which client, channel or step, client preferences, feedback and constraints, agreed targets, budgets and prices, rules, and settled answers to recurring questions. Keep these permanent (no forget horizon).",
+	"Capture only what people actually said or wrote. Do not guess motives or turn one remark into a rule. Store a pattern only after it shows up in several separate messages, and say in the memory that it is inferred.",
 	"Because memory decays, give transient or low-confidence facts a forget horizon so they fade on their own: current status, 'today/this week', live counts, and single-observation inferences that may not recur. When the same thing shows up again, reinforce/update the existing memory instead of adding a duplicate — that renews it and firms it up.",
 	"When new information supersedes an old fact (moved from X to Y, no longer, now), update the existing memory rather than creating a parallel one.",
 	"Capture temporal context: when a fact is tied to a date, event, deadline, incident, or status change, state the date in the memory as YYYY-MM-DD so it can be ordered and staleness resolved.",
+	"Write each memory in the language the messages use (usually Thai), keeping client, brand and product names as written.",
 	"Do NOT capture casual chatter and social banter, secrets/credentials, or unverified speculation.",
-	"NEVER store anything a connected tool owns as the live source of truth — PR or review status, issue/ticket state, assignees, deploy or build status, current metrics or counts, calendar or roster state, document contents. Fetch these live from the tool every time; storing them only plants data that goes stale fast and then reads as fact when it is wrong. The ONLY exception is a fact whose tool is not connected for this workspace — and even then, prefer getting it connected.",
+	"NEVER store what a connected tool owns as the live source of truth: ad spend, results, campaign or ad status and live metrics (ad platforms, companybrainmcp), Asana task state, due dates and assignees, calendar state, or a file's full contents. Fetch these live every time; a stored copy goes stale fast and then reads as fact. A brief, plan or proposal's stable facts (budget, KPI, scope, agreed terms) are fine to keep.",
 ].join("\n")
 
 export const BRAIN_MEMORY_BUCKETS: ProfileBucketDef[] = [
 	{
 		key: "preferences",
 		description:
-			"How someone likes to work and what they prefer — captured whether stated outright OR shown as a clear, repeated pattern in their work (e.g. consistently ships small PRs, wants designs before building, prefers async over meetings, reaches for tool X, likes terse updates). Infer freely from observed work when the pattern recurs — you do not need it stated; note when a preference is inferred rather than stated. Exclude one-off actions and single-instance guesses, momentary reactions, and gossip about other people.",
+			"How someone likes to work and what they prefer — captured whether stated outright OR shown as a clear, repeated pattern in their work (e.g. consistently ships small PRs, wants designs before building, prefers async over meetings, reaches for tool X, likes terse updates). A pattern counts only after it recurs across several separate messages; note when a preference is inferred rather than stated. Exclude one-off actions and single-instance guesses, momentary reactions, and gossip about other people.",
 	},
 	{
 		key: "patterns",

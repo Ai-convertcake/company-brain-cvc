@@ -12,6 +12,7 @@ import { captureException } from "@/lib/capture"
 import { decryptToken } from "@/lib/crypto"
 import { writeMemories } from "../memory"
 import { BRAIN_CAPTURE_POLICY } from "../memory/profile-config"
+import { listBrainMemoryTags } from "../memory/tags"
 import {
 	isApprovedLearningChannel,
 	isNexusLearningChannel,
@@ -1185,10 +1186,17 @@ async function processPendingBatch(
 					.map((r) => `- ${r.name} → ${r.tag}`)
 					.join("\n")}\n\n`
 			: ""
+		// The distiller is told to reuse existing tag paths, so it has to see them.
+		const existingTags = listBrainMemoryTags(agent, { limit: 60 })
+			.filter((t) => t.kind !== "person" && t.kind !== "channel")
+			.map((t) => t.key)
+		const tagsText = existingTags.length
+			? `Existing tag paths (reuse one when it fits): ${existingTags.join(", ")}\n\n`
+			: ""
 		const result = await generateObject({
 			model: learningModel(),
 			system: DISTILL_SYSTEM,
-			prompt: `${channelLine ? `${channelLine}\n\n` : ""}${rosterText}New messages in this channel:\n${promptBatch.prompt}\n\nDurable memories (or an empty list):`,
+			prompt: `${channelLine ? `${channelLine}\n\n` : ""}${rosterText}${tagsText}New messages in this channel:\n${promptBatch.prompt}\n\nDurable memories (or an empty list):`,
 			schema: DistillSchema,
 		})
 		if (!isOwned(agent, key, scheduleId)) return "stale"

@@ -34,7 +34,7 @@ export async function composeStarters(
 	const result = await generateText({
 		model: fastModel(),
 		prompt:
-			`You are Supermemory, just added to ${company}'s Slack. Using only the research below, write two questions the team could ask you right now that you could genuinely answer.\n\n` +
+			`You are Company Brain, just added to ${company}'s Slack. Using only the research below, write two questions the team could ask you right now that you could genuinely answer.\n\n` +
 			`Research:\n${brief}\n\n` +
 			`Make them specific to ${company}, not generic. Never invent facts.`,
 		output: Output.object({ schema: StartersSchema }),
