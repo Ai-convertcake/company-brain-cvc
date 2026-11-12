@@ -45,6 +45,11 @@ export function withMcpFetchTimeout(inner?: FetchLike): FetchLike {
 	}
 	return async (url, init) => {
 		const res = await timed(url, init)
+		// ponytail: diagnostic for the social-media-ads-mcp invalid_client failure; drop once solved.
+		if (res.status === 400 || res.status === 401) {
+			const u = new URL(url)
+			console.warn(`[mcp-auth] ${init?.method ?? "GET"} ${u.origin}${u.pathname} -> ${res.status}`)
+		}
 		const fallback = res.status === 404 ? suffixMetadataUrl(url) : undefined
 		if (!fallback) return res
 		const retry = await timed(fallback, init)
