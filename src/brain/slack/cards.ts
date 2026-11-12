@@ -3,7 +3,6 @@ import { CardSpecError, schema, standardComponentDefinitions as std, toCard } fr
 import { compileSpecStream, defineCatalog, type Spec } from "@json-render/core"
 
 // ponytail: no Button yet; the bot has no click handler.
-// No Chart: Slack showed the plain-text fallback instead of any card that had a data_visualization block.
 const components = {
 	Card: std.Card,
 	Section: std.Section,
@@ -11,6 +10,7 @@ const components = {
 	Fields: std.Fields,
 	Field: std.Field,
 	Table: std.Table,
+	Chart: std.Chart,
 	Divider: std.Divider,
 	Actions: std.Actions,
 	LinkButton: std.LinkButton,
@@ -20,8 +20,9 @@ const components = {
 export const cardCatalog = defineCatalog(schema, { components })
 export const CARD_PROMPT = cardCatalog.prompt()
 
-// Slack turns a second table into a code block and caps a table at 100 rows.
-const limits = { tables: 1, tableRows: 100, charts: 0, chartPoints: 0 }
+// Slack turns a second table into a code block, caps a table at 100 rows,
+// and allows 2 charts per message with at most 20 points each.
+const limits = { tables: 1, tableRows: 100, charts: 2, chartPoints: 20 }
 
 // Models often double-escape line breaks, which Slack shows as a literal "\n" and which breaks *bold*.
 function realLineBreaks(value: unknown): unknown {
@@ -48,4 +49,10 @@ export function jsonlToSlackCard(
 		if (err instanceof CardSpecError) return { ok: false, issues: err.issues }
 		return { ok: false, issues: [err instanceof Error ? err.message : String(err)] }
 	}
+}
+
+/** The same card without its charts, for when Slack refuses a data_visualization block. */
+export function withoutCharts(card: SlackCard): SlackCard | undefined {
+	const blocks = card.blocks.filter((b) => (b as { type?: string }).type !== "data_visualization")
+	return blocks.length < card.blocks.length && blocks.length > 0 ? { ...card, blocks } : undefined
 }

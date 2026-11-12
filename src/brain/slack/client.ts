@@ -244,13 +244,14 @@ export async function postSlackMessageRaw(
 		ok: boolean
 		error?: string
 		ts?: string
+		response_metadata?: { messages?: string[] }
 	}
+	// invalid_blocks alone doesn't say which block; Slack puts the reason in response_metadata.
+	const error = [data.error, ...(data.response_metadata?.messages ?? [])].filter(Boolean).join(" ")
 	if (!data.ok) {
-		console.warn(
-			`[slack] chat.postMessage failed: ${data.error ?? "unknown"} channel=${channel}`,
-		)
+		console.warn(`[slack] chat.postMessage failed: ${error || "unknown"} channel=${channel}`)
 	}
-	return { ok: data.ok, ts: data.ts, error: data.error }
+	return { ok: data.ok, ts: data.ts, error }
 }
 
 export async function postSlackMessage(

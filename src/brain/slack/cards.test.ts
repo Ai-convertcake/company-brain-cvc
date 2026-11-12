@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CARD_PROMPT, jsonlToSlackCard } from "./cards"
+import { CARD_PROMPT, jsonlToSlackCard, withoutCharts } from "./cards"
 
 const lines = (...ops: object[]) => ops.map((o) => JSON.stringify(o)).join("\n")
 
@@ -25,15 +25,37 @@ describe("Slack cards", () => {
 		expect(JSON.stringify(out.card.blocks)).not.toContain("\\\\n")
 	})
 
-	it("rejects charts, which Slack doesn't render here", () => {
-		const chart = jsonlToSlackCard(
+	it("turns a chart into a Slack data_visualization block, and can drop it again", () => {
+		const out = jsonlToSlackCard(
 			lines(
 				{ op: "add", path: "/root", value: "card" },
-				{ op: "add", path: "/elements/card", value: { type: "Card", props: {}, children: ["c"] } },
-				{ op: "add", path: "/elements/c", value: { type: "Chart", props: { title: "x", chart: { type: "pie", segments: [{ label: "a", value: 1 }] } }, children: [] } },
+				{ op: "add", path: "/elements/card", value: { type: "Card", props: { title: "Khui AI" }, children: ["c"] } },
+				{
+					op: "add",
+					path: "/elements/c",
+					value: {
+						type: "Chart",
+						props: {
+							title: "ต้นทุนต่อผลลัพธ์ เทียบเป้า",
+							chart: {
+								type: "bar",
+								categories: ["TikTok", "Google", "Facebook"],
+								series: [
+									{ name: "จริง", values: [1.11, 9.69, 21.06] },
+									{ name: "เป้า", values: [18, 18, 18] },
+								],
+							},
+						},
+						children: [],
+					},
+				},
 			),
 		)
-		expect(chart.ok).toBe(false)
+		expect(out.ok).toBe(true)
+		if (!out.ok) return
+		const types = out.card.blocks.map((b) => (b as { type: string }).type)
+		expect(types).toContain("data_visualization")
+		expect(withoutCharts(out.card)?.blocks.map((b) => (b as { type: string }).type)).not.toContain("data_visualization")
 	})
 
 	it("returns readable problems for buttons and broken input", () => {

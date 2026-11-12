@@ -1,5 +1,5 @@
 import type { ToolSet } from "ai"
-import { CARD_PROMPT, jsonlToSlackCard } from "../slack/cards"
+import { CARD_PROMPT, jsonlToSlackCard, withoutCharts } from "../slack/cards"
 import { postSlackMessageRaw } from "../slack/client"
 import type { TurnDeps } from "../turn/deps"
 
@@ -13,7 +13,7 @@ export function createPostCardTools(
 ): ToolSet {
 	return {
 		post_card: deps.tool({
-			description: `Post a formatted Slack card in this conversation: text, side-by-side fields, one table, link buttons (no charts: Slack can't show them here). Use it when numbers are easier to compare in a card than in prose, such as performance, spend, KPIs vs target, pacing or a breakdown; for anything else plain text or bullets usually read better. Shape the card around what this answer needs. A layout that often works: the takeaway first with the key numbers in *bold*, fields grouping related metrics with ▲/▼ for direction, a table for the breakdown, then a small source line with \"ข้อมูลถึง <date>\". Use real line breaks inside a value, never a literal backslash-n. Add a LinkButton only for a real URL. After it posts, add only what the card doesn't already say (for example who should do what next); never repeat its numbers, and never leave the reply empty.\n\nWrite the card in json-render's format below and pass it as jsonl. That format applies only to this argument; your replies to people stay normal text.\n<card_format>\n${CARD_PROMPT}\n</card_format>`,
+			description: `Post a formatted Slack card in this conversation: text, side-by-side fields, one table, up to 2 charts (bar, line, area or pie), link buttons. Use it when numbers are easier to compare in a card than in prose, such as performance, spend, KPIs vs target, pacing or a breakdown; for anything else plain text or bullets usually read better. Add a chart when a picture makes the point faster than numbers: a trend over time (line or area), platforms or campaigns side by side (bar), or a share of the total (pie). Slack only draws a chart whose title is 50 characters or fewer, whose labels and series names are 20 characters or fewer, and that has 20 points or fewer per series, so keep labels short (e.g. \"TikTok\", \"13 ต.ค.\"). Keep a table to about 4 columns so it fits a phone; fold a target into its value's cell (e.g. \"1.11 / ≤18\") instead of adding a column. Shape the card around what this answer needs. A layout that often works: the takeaway first with the key numbers in *bold*, fields grouping related metrics with ▲/▼ for direction, a table for the breakdown, then a small source line with \"ข้อมูลถึง <date>\". Use real line breaks inside a value, never a literal backslash-n. Add a LinkButton only for a real URL. After it posts, add only what the card doesn't already say (for example who should do what next); never repeat its numbers, and never leave the reply empty.\n\nWrite the card in json-render's format below and pass it as jsonl. That format applies only to this argument; your replies to people stay normal text.\n<card_format>\n${CARD_PROMPT}\n</card_format>`,
 			inputSchema: deps.z.object({
 				jsonl: deps.z.string().describe("The card as JSONL patch lines, one JSON object per line, in the card_format above."),
 			}),
@@ -23,7 +23,13 @@ export function createPostCardTools(
 					return `The card spec is invalid. Fix it, or answer in plain text:\n- ${out.issues.join("\n- ")}`
 				}
 				const { botToken, channel, threadTs } = ctx
-				const posted = await postSlackMessageRaw(botToken, channel, out.card.text, threadTs, out.card.blocks)
+				let posted = await postSlackMessageRaw(botToken, channel, out.card.text, threadTs, out.card.blocks)
+				const noCharts = posted.ok ? undefined : withoutCharts(out.card)
+				if (noCharts) {
+					// Keep the card's fields and table even if Slack won't draw its chart.
+					console.warn(`[company-brain][${traceId}] post_card chart rejected: ${posted.error}`)
+					posted = await postSlackMessageRaw(botToken, channel, noCharts.text, threadTs, noCharts.blocks)
+				}
 				if (posted.ok) {
 					console.log(`[company-brain][${traceId}] post_card posted channel=${channel} ts=${posted.ts}`)
 					return "Card posted. Now reply with one short line: any \"→ name: action\" lines, or if there is nothing to do, a one-line pointer to the card (e.g. \"สรุปอยู่ในการ์ดด้านบนครับ\"). Never leave the reply empty, and do not repeat the card's numbers."
