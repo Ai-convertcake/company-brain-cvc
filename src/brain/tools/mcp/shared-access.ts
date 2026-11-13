@@ -1,3 +1,5 @@
+import { isPdfTooLarge } from "../../slack/attachments"
+
 /** Slack channels where org-shared MCP tools may be used (SHARED_MCP_CHANNELS). */
 export function isApprovedSharedMcpChannel(
 	env: Pick<Env, "SHARED_MCP_CHANNELS">,
@@ -136,7 +138,8 @@ export function documentsToRead<T extends { name?: string; mimetype?: string; si
 		.filter(
 			(f) =>
 				(READABLE_DOC.test(f.name ?? "") || f.mimetype === "application/pdf") &&
-				(f.size ?? 0) <= MAX_LEARNED_IMAGE_BYTES,
+				(f.size ?? 0) <= MAX_LEARNED_IMAGE_BYTES &&
+				!isPdfTooLarge(f),
 		)
 		.slice(0, budget)
 }

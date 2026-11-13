@@ -13,6 +13,14 @@ export type SlackFileRef = {
 
 export const MAX_THREAD_ATTACHMENTS = 5
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+// A PDF goes to the model as base64, copied several times per step (and per fallback model);
+// a 10 MB deck ran the Durable Object out of memory. ponytail: extract text to read bigger PDFs.
+export const MAX_PDF_BYTES = 4 * 1024 * 1024
+
+const isPdf = (file: { name?: string; mimetype?: string }) =>
+	(file.mimetype ?? "").toLowerCase() === "application/pdf" || /\.pdf$/i.test(file.name ?? "")
+export const isPdfTooLarge = (file: { name?: string; mimetype?: string; size?: number }) =>
+	isPdf(file) && (file.size ?? 0) > MAX_PDF_BYTES
 
 const IMAGE_MEDIA_TYPES = new Set([
 	"image/jpeg",
@@ -132,6 +140,7 @@ export function collectTurnFiles(
 export function isModelReadableSlackFile(file: SlackFileRef): boolean {
 	const mediaType = (file.mimetype ?? "").toLowerCase()
 	if (!mediaType && !textFileKind(file.name)) return false
+	if (isPdfTooLarge(file)) return false
 	return (
 		IMAGE_MEDIA_TYPES.has(mediaType) ||
 		mediaType === "application/pdf" ||
@@ -145,7 +154,11 @@ export function formatMessageAttachmentHint(
 	if (!files?.length) return ""
 	const labels = files.map((f) => {
 		const type = f.mimetype ?? "unknown"
-		const readable = isModelReadableSlackFile(f) ? "" : ", not sent to model"
+		const readable = isPdfTooLarge(f)
+			? ", too large to read (over 4 MB): say so and ask for a smaller PDF or the key pages"
+			: isModelReadableSlackFile(f)
+				? ""
+				: ", not sent to model"
 		return `${f.name} (${type}${readable})`
 	})
 	return `[attachments: ${labels.join("; ")}]`
@@ -253,6 +266,11 @@ export async function loadThreadAttachmentParts(
 			continue
 		}
 		if (mediaType === "application/pdf") {
+			// Slack's size can be missing; check what was actually downloaded.
+			if (data.byteLength > MAX_PDF_BYTES) {
+				console.warn(`[slack] skip pdf ${file.name}: ${data.byteLength} bytes exceeds ${MAX_PDF_BYTES}`)
+				continue
+			}
 			parts.push({
 				type: "file",
 				data,

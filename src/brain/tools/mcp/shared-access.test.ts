@@ -1,3 +1,4 @@
+import { formatMessageAttachmentHint, isModelReadableSlackFile } from "../../slack/attachments"
 import { describe, expect, it } from "vitest"
 import {
 	channelContextLine,
@@ -187,6 +188,14 @@ describe("documentsToRead", () => {
 		expect(documentsToRead(files, false, 5)).toEqual([xlsx, pdf])
 		expect(documentsToRead(files, false, 1)).toEqual([xlsx])
 		expect(documentsToRead(files, true, 5)).toEqual([])
+	})
+
+	it("skips a PDF over 4 MB, which would run the model call out of memory", () => {
+		const deck = { id: "F1", name: "proposal.pdf", mimetype: "application/pdf", size: 9 * 1024 * 1024 }
+		expect(documentsToRead([deck], false, 5)).toEqual([])
+		expect(isModelReadableSlackFile(deck)).toBe(false)
+		expect(isModelReadableSlackFile({ ...deck, size: 3 * 1024 * 1024 })).toBe(true)
+		expect(formatMessageAttachmentHint([deck])).toContain("too large to read")
 	})
 })
 
