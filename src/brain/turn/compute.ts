@@ -106,6 +106,9 @@ import {
 	turnFailureTerminal,
 } from "./util"
 
+// How long the optional memory context may hold up the start of an answer.
+const PROMPT_CONTEXT_BUDGET_MS = 6000
+
 export const EMPTY_REPLY =
 	"Sorry — I couldn't put together an answer for that one. Mind rephrasing or trying again in a moment?"
 
@@ -409,10 +412,24 @@ export async function computeTurn(
 				profile,
 			)
 
+		// Background memory is optional context. The memory API's client waits up to 60s per
+		// request, and a hung request once held the answer for a minute before the model began.
+		const optional = <T>(name: string, work: Promise<T>): Promise<T | null> => {
+			let timer: ReturnType<typeof setTimeout> | undefined
+			return Promise.race([
+				work.catch(() => null),
+				new Promise<null>((resolve) => {
+					timer = setTimeout(() => {
+						console.warn(`[company-brain][${traceId}] ${name} skipped after ${PROMPT_CONTEXT_BUDGET_MS}ms`)
+						resolve(null)
+					}, PROMPT_CONTEXT_BUDGET_MS)
+				}),
+			]).finally(() => clearTimeout(timer))
+		}
 		const [companyContext, brainMemoryContext, interactionStyleProfile] =
 			await Promise.all([
-				getCompanyContext(env, org.id, traceId),
-				buildAmbientBrainProfileContext(agent, {
+				optional("company_context", getCompanyContext(env, org.id, traceId)),
+				optional("ambient_profile", buildAmbientBrainProfileContext(agent, {
 					orgId: org.id,
 					senderSlackUserId: asker?.slackUserId,
 					mentionedSlackUserIds,
@@ -420,10 +437,8 @@ export async function computeTurn(
 					// Ambient recall reads memory before any tool runs, so an explicit
 					// surface has to bind it too or the turn leaks in ahead of them.
 					containerTags: slackLookup?.memoryContainerTags,
-				}),
-				loadInteractionStyleProfile(env, org.id, asker?.slackUserId).catch(
-					() => null,
-				),
+				})),
+				optional("interaction_style", loadInteractionStyleProfile(env, org.id, asker?.slackUserId)),
 			])
 		const availableSkills = buildAvailableSkillsContext({
 			agent,
