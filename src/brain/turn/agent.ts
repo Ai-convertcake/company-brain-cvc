@@ -228,6 +228,9 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		if (context.name !== SLACK_TURN_FIBER_NAME) {
 			return super.onFiberRecovered(context)
 		}
+		// The agents SDK recovers fibers before onStart, so ENCRYPTION_SECRET (from KV) isn't loaded yet;
+		// without this every decrypt in the retry or cleanup fails and the progress card spins forever.
+		await hydrateSecrets(this.env)
 		const snapshot = parseSlackTurnFiberSnapshot(context.snapshot)
 		if (!snapshot) {
 			return {
