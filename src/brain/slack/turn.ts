@@ -2784,6 +2784,12 @@ async function runSlackTurnInner(
 		thread,
 		ws.botUserId ?? undefined,
 	)
+	const turnFiles = collectTurnFiles(thread, {
+		ts: ev.ts,
+		user: ev.user,
+		text: ev.text,
+		files: ev.files,
+	})
 	const [, attachmentParts] = await Promise.all([
 		passiveInvestigation
 			? Promise.resolve(null)
@@ -2805,15 +2811,7 @@ async function runSlackTurnInner(
 								}
 							: null,
 				}).catch(() => null),
-		loadThreadAttachmentParts(
-			botToken,
-			collectTurnFiles(thread, {
-				ts: ev.ts,
-				user: ev.user,
-				text: ev.text,
-				files: ev.files,
-			}),
-		),
+		loadThreadAttachmentParts(botToken, turnFiles),
 	])
 	const turnControl = beginThreadTurn(agent, {
 		threadKey,
@@ -2873,6 +2871,7 @@ async function runSlackTurnInner(
 		threadParticipants,
 		workspaceGroups,
 		attachmentParts,
+		turnFiles,
 		loc: `channel=${channel} ts=${ev.ts ?? "?"}`,
 		asker,
 		botIdentity,

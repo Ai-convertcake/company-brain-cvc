@@ -45,6 +45,8 @@ import { createPostCardTools } from "../tools/post-card"
 import { createSendToTools } from "../tools/send-to"
 import type { TurnActor } from "./actor"
 import type { CompanyBrainAgent } from "./agent"
+import { saveSlackFileToBrain } from "../memory/save-file"
+import type { SlackFileRef } from "../slack/attachments"
 import { createCaptureTools, type TurnCapture } from "./capture-tools"
 import type { RuntimeConnectedApp } from "./context"
 import { buildAppCapabilitySnapshot } from "./context-state"
@@ -77,6 +79,8 @@ export type AssembleTurnToolsArgs = {
 	directory?: SlackMember[]
 	threadHistory?: TurnThreadHistory
 	slackLookup?: SlackLookupContext
+	/** Files attached in this thread; enables save_file. Not kept across approval resumes. */
+	turnFiles?: SlackFileRef[]
 	askerSlackUserId?: string
 	mentionedSlackUserIds?: string[]
 	askerIsRestricted?: boolean
@@ -388,6 +392,30 @@ export async function assembleTurnTools(
 						traceId,
 					}),
 				}),
+		...(slackLookup && args.turnFiles?.length && !passiveInvestigation && !scheduledRun && !actor.readOnly
+			? {
+					save_file: deps.tool({
+						description:
+							"Store a file attached in this thread (PDF, Word, Excel, CSV or text) in the company brain as a full searchable document, so later questions can find any passage in it with search_company_brain. Use only when someone asks to remember, save or keep a file. It goes into this conversation's memory space, so only people who can see this conversation can find it.",
+						inputSchema: deps.z.object({
+							fileName: deps.z.string().optional().describe("Exact name of the attached file; omit when there is only one."),
+							title: deps.z.string().describe("Short title saying what it is, e.g. \"Cordy coffee proposal (Nov 2026)\"."),
+						}),
+						execute: ({ fileName, title }) =>
+							saveSlackFileToBrain({
+								env,
+								botToken: slackLookup.botToken,
+								files: args.turnFiles ?? [],
+								fileName,
+								title,
+								scope: slackLookup.memoryScope,
+								channel: slackLookup.channel,
+								savedBy: args.askerSlackUserId,
+								traceId,
+							}).catch((err) => ({ saved: false, error: err instanceof Error ? err.message : String(err) })),
+					}),
+				}
+			: {}),
 		// Read-only and connection-independent, so every actor gets it.
 		...createMcpDirectoryTool({ deps, traceId }),
 		...createConfigurationTool({

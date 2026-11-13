@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai"
 import type { MemoryWriteback } from "../memory/writeback"
 import type { BrainObservabilityInput } from "../observability"
 import type { InteractionContext } from "../prompt/build"
-import type { ThreadAttachmentPart } from "../slack/attachments"
+import type { SlackFileRef, ThreadAttachmentPart } from "../slack/attachments"
 import type { SlackLookupContext } from "../slack/channel-lookup"
 import type {
 	SlackAsker,
@@ -102,6 +102,8 @@ export type ComputeTurnInput = {
 	threadParticipants?: string
 	workspaceGroups?: string
 	attachmentParts?: ThreadAttachmentPart[]
+	/** Files attached in this thread, for save_file. */
+	turnFiles?: SlackFileRef[]
 	loc?: string
 	asker?: SlackAsker
 	botIdentity?: SlackBotIdentity

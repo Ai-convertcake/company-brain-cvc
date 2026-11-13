@@ -269,6 +269,7 @@ export async function computeTurn(
 		directory,
 		threadHistory,
 		slackLookup,
+		turnFiles: input.turnFiles,
 		askerSlackUserId: asker?.slackUserId,
 		mentionedSlackUserIds,
 		askerIsRestricted: asker?.isRestricted,
