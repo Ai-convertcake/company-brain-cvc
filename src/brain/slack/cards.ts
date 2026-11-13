@@ -90,7 +90,7 @@ export function jsonlToSlackCard(
 		// The blocks subpath declares its own copy of chat's card type; the object is the same.
 		const card = toCard(spec, { components, limits }) as unknown as Parameters<typeof cardToBlockKit>[0]
 		const blocks = polishBlocks(cardToBlockKit(card), (spec as { elements?: Record<string, { props?: { title?: string } }> }).elements)
-		if (blocks.some(isTableBlock)) blocks.push(EXPORT_CSV_BUTTON)
+		if (blocks.some(isExportableTable)) blocks.push(EXPORT_CSV_BUTTON)
 		return { ok: true, card: { blocks, text: cardToFallbackText(card) } }
 	} catch (err) {
 		if (err instanceof CardSpecError) return { ok: false, issues: err.issues }
@@ -104,7 +104,7 @@ export function withoutCharts(card: SlackCard): SlackCard | undefined {
 	return blocks.length < card.blocks.length && blocks.length > 0 ? { ...card, blocks } : undefined
 }
 
-// A card with a table gets an Export CSV button. The click handler rebuilds the CSV
+// A card with a long table gets an Export CSV button. The click handler rebuilds the CSV
 // from the message's own table block, so nothing else needs to be stored.
 export const EXPORT_CSV_ACTION = "brain_card_export_csv"
 const EXPORT_CSV_BUTTON = {
@@ -112,6 +112,14 @@ const EXPORT_CSV_BUTTON = {
 	elements: [
 		{ type: "button", action_id: EXPORT_CSV_ACTION, value: "csv", text: { type: "plain_text", text: "Export CSV" } },
 	],
+}
+
+// Only a table long enough to be worth opening in Excel gets the button.
+const EXPORT_MIN_ROWS = 8
+
+function isExportableTable(block: unknown): boolean {
+	const rows = (block as { rows?: unknown[] }).rows
+	return isTableBlock(block) && (rows?.length ?? 0) - 1 >= EXPORT_MIN_ROWS
 }
 
 function isTableBlock(block: unknown): boolean {
