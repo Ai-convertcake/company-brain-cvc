@@ -13,7 +13,7 @@ export const BRAIN_CAPTURE_POLICY = [
 	"Capture temporal context: when a fact is tied to a date, event, deadline, incident, or status change, state the date in the memory as YYYY-MM-DD so it can be ordered and staleness resolved.",
 	"Write each memory in the language the messages use (usually Thai), keeping client, brand and product names as written.",
 	"Do NOT capture casual chatter and social banter, secrets/credentials, or unverified speculation.",
-	"NEVER store what a connected tool owns as the live source of truth: ad spend, results, campaign or ad status and live metrics (ad platforms, companybrainmcp), Asana task state, due dates and assignees, calendar state, or a file's full contents. Fetch these live every time; a stored copy goes stale fast and then reads as fact. A brief, plan or proposal's stable facts (budget, KPI, scope, agreed terms) are fine to keep.",
+	"NEVER store what a connected tool owns as the live source of truth: ad spend, results, campaign or ad status and live metrics (ad platforms, companybrainmcp), Asana task state, due dates and assignees, calendar state, or a file's full contents (unless someone explicitly asked to keep that file). Fetch these live every time; a stored copy goes stale fast and then reads as fact. A brief, plan or proposal's stable facts (budget, KPI, scope, agreed terms) are fine to keep.",
 ].join("\n")
 
 export const BRAIN_MEMORY_BUCKETS: ProfileBucketDef[] = [
@@ -30,7 +30,7 @@ export const BRAIN_MEMORY_BUCKETS: ProfileBucketDef[] = [
 	{
 		key: "tasks",
 		description:
-			"Concrete work someone is doing, plans to do, or needs to do — active items, next steps, commitments, and their status or blockers (e.g. 'I'm on X', 'Y is blocked on Z', 'still need to finish W'). Exclude things merely mentioned in passing, long-closed items with no ongoing relevance, and vague aspirations.",
+			"Work someone committed to or took on in Slack — what they said they would do, for which client, and by when if they said so (e.g. 'I'll send the new creatives for X', 'I own the Y report'). Not its live status, assignee or due date in Asana, which go stale; fetch those live. Exclude things merely mentioned in passing, long-closed items with no ongoing relevance, and vague aspirations.",
 	},
 ]
 
