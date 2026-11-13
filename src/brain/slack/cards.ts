@@ -11,6 +11,7 @@ const components = {
 	Field: std.Field,
 	Table: std.Table,
 	Chart: std.Chart,
+	Image: std.Image,
 	Divider: std.Divider,
 	Actions: std.Actions,
 	LinkButton: std.LinkButton,
@@ -36,6 +37,7 @@ Components (use only these):
 - Fields {} holding Field {label, value}: a few key numbers side by side.
 - Table {headers, rows, align?, caption?}: one table per card, one cell per header in every row, right-align numbers, about 4 columns at most.
 - Chart {title, chart}: at most 2 per card. Bar, line or area: {"type":"bar"|"line"|"area","categories":[...],"series":[{"name","values":[one number per category]}],"xLabel"?,"yLabel"?}. Pie: {"type":"pie","segments":[{"label","value" > 0}]}.
+- Image {url, alt}: a picture from your tool results, such as an ad creative, a post cover or a product photo, placed next to the numbers it belongs to. Only a real https image URL you received; never invent one. alt says what it shows (e.g. \"โฆษณา A: CTR 2.1%\"). Up to about 5 per card.
 - Divider {}: a separator.
 - Actions {} holding LinkButton {label, url}: only for a real URL.
 Every element has type, props and a children array ([] for leaves), and each key is unique.
@@ -98,9 +100,12 @@ export function jsonlToSlackCard(
 	}
 }
 
-/** The same card without its charts, for when Slack refuses a data_visualization block. */
+// Slack refuses the whole message when it can't draw a chart or fetch an image (an ad image link can expire).
+const OPTIONAL_BLOCKS = new Set(["data_visualization", "image"])
+
+/** The same card without its charts and images, for when Slack refuses one of them. */
 export function withoutCharts(card: SlackCard): SlackCard | undefined {
-	const blocks = card.blocks.filter((b) => (b as { type?: string }).type !== "data_visualization")
+	const blocks = card.blocks.filter((b) => !OPTIONAL_BLOCKS.has((b as { type?: string }).type ?? ""))
 	return blocks.length < card.blocks.length && blocks.length > 0 ? { ...card, blocks } : undefined
 }
 

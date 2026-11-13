@@ -71,3 +71,21 @@ describe("Slack cards", () => {
 		expect(CARD_PROMPT).toContain("Table")
 	})
 })
+
+describe("card images", () => {
+	it("turns an Image into a Slack image block that can be dropped if Slack refuses it", () => {
+		const out = jsonlToSlackCard(
+			lines(
+				{ op: "add", path: "/root", value: "c" },
+				{ op: "add", path: "/elements/c", value: { type: "Card", props: { title: "โฆษณาที่ดีที่สุด" }, children: ["i", "t"] } },
+				{ op: "add", path: "/elements/i", value: { type: "Image", props: { url: "https://example.com/ad.jpg", alt: "โฆษณา A: CTR 2.1%" }, children: [] } },
+				{ op: "add", path: "/elements/t", value: { type: "Text", props: { content: "CTR **2.1%**" }, children: [] } },
+			),
+		)
+		expect(out.ok).toBe(true)
+		if (!out.ok) return
+		const image = out.card.blocks.find((b) => (b as { type: string }).type === "image") as { image_url?: string; alt_text?: string }
+		expect(image).toMatchObject({ image_url: "https://example.com/ad.jpg", alt_text: "โฆษณา A: CTR 2.1%" })
+		expect(withoutCharts(out.card)?.blocks.some((b) => (b as { type: string }).type === "image")).toBe(false)
+	})
+})
