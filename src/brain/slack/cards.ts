@@ -1,6 +1,7 @@
 import { cardToBlockKit, cardToFallbackText } from "@chat-adapter/slack/blocks"
 import { CardSpecError, schema, standardComponentDefinitions as std, toCard } from "@json-render/chat"
 import { compileSpecStream, defineCatalog, type Spec } from "@json-render/core"
+import { extractExtras, plainExtras, restoreExtras } from "./card-extras"
 
 // ponytail: no Button yet; the bot has no click handler.
 const components = {
@@ -38,6 +39,8 @@ Components (use only these):
 - Table {headers, rows, align?, caption?}: one table per card, one cell per header in every row, right-align numbers, about 4 columns at most.
 - Chart {title, chart}: at most 2 per card. Bar, line or area: {"type":"bar"|"line"|"area","categories":[...],"series":[{"name","values":[one number per category]}],"xLabel"?,"yLabel"?}. Pie: {"type":"pie","segments":[{"label","value" > 0}]}.
 - Image {url, alt}: a picture from your tool results, such as an ad creative, a post cover or a product photo, placed next to the numbers it belongs to. Only a real https image URL you received; never invent one. alt says what it shows (e.g. \"โฆษณา A: CTR 2.1%\"). Up to about 5 per card.
+- Carousel {} holding 1-10 AdCard {title, subtitle?, imageUrl?, body?, subtext?, url?, urlLabel?}: swipeable cards, the best way to show several ads, posts, creatives, creators or competitors side by side. Put the image in imageUrl, the key numbers in body (200 characters at most), the date or source in subtext, and the ad or post link in url.
+- Grid {label} holding 1-15 Tile {label, value, note?}: headline numbers as tiles, three per row. Use it instead of Fields for four or more key numbers. value is the number; note is the comparison (e.g. "▲12% vs เดือนก่อน").
 - Divider {}: a separator.
 - Actions {} holding LinkButton {label, url}: only for a real URL.
 Every element has type, props and a children array ([] for leaves), and each key is unique.
@@ -81,7 +84,8 @@ function polishBlocks(blocks: unknown[], elements: Record<string, { props?: { ti
 	return blocks.map(fix)
 }
 
-export type SlackCard = { blocks: unknown[]; text: string }
+// safeBlocks: the same card with carousels and grids as plain sections, for when Slack refuses them.
+export type SlackCard = { blocks: unknown[]; text: string; safeBlocks?: unknown[] }
 
 /** Compile the model's JSONL patches (json-render's format) into Slack blocks, or return the problems. */
 export function jsonlToSlackCard(
@@ -89,11 +93,19 @@ export function jsonlToSlackCard(
 ): { ok: true; card: SlackCard } | { ok: false; issues: string[] } {
 	try {
 		const spec = realLineBreaks(compileSpecStream(jsonl)) as unknown as Spec
+		const { extras, issues } = extractExtras(spec as Parameters<typeof extractExtras>[0])
+		if (issues.length) return { ok: false, issues }
 		// The blocks subpath declares its own copy of chat's card type; the object is the same.
 		const card = toCard(spec, { components, limits }) as unknown as Parameters<typeof cardToBlockKit>[0]
-		const blocks = polishBlocks(cardToBlockKit(card), (spec as { elements?: Record<string, { props?: { title?: string } }> }).elements)
-		if (blocks.some(isExportableTable)) blocks.push(EXPORT_CSV_BUTTON)
-		return { ok: true, card: { blocks, text: cardToFallbackText(card) } }
+		const raw = cardToBlockKit(card)
+		const elements = (spec as { elements?: Record<string, { props?: { title?: string } }> }).elements
+		const blocks = polishBlocks(restoreExtras(raw, extras), elements)
+		const safeBlocks = extras.size ? polishBlocks(restoreExtras(raw, extras, true), elements) : undefined
+		if (blocks.some(isExportableTable)) {
+			blocks.push(EXPORT_CSV_BUTTON)
+			safeBlocks?.push(EXPORT_CSV_BUTTON)
+		}
+		return { ok: true, card: { blocks, text: plainExtras(cardToFallbackText(card), extras), safeBlocks } }
 	} catch (err) {
 		if (err instanceof CardSpecError) return { ok: false, issues: err.issues }
 		return { ok: false, issues: [err instanceof Error ? err.message : String(err)] }
@@ -103,10 +115,12 @@ export function jsonlToSlackCard(
 // Slack refuses the whole message when it can't draw a chart or fetch an image (an ad image link can expire).
 const OPTIONAL_BLOCKS = new Set(["data_visualization", "image"])
 
-/** The same card without its charts and images, for when Slack refuses one of them. */
+/** The same card without its charts, images, carousels and grids, for when Slack refuses one of them. */
 export function withoutCharts(card: SlackCard): SlackCard | undefined {
-	const blocks = card.blocks.filter((b) => !OPTIONAL_BLOCKS.has((b as { type?: string }).type ?? ""))
-	return blocks.length < card.blocks.length && blocks.length > 0 ? { ...card, blocks } : undefined
+	const base = card.safeBlocks ?? card.blocks
+	const blocks = base.filter((b) => !OPTIONAL_BLOCKS.has((b as { type?: string }).type ?? ""))
+	const changed = card.safeBlocks !== undefined || blocks.length < card.blocks.length
+	return changed && blocks.length > 0 ? { ...card, blocks, safeBlocks: undefined } : undefined
 }
 
 // A card with a long table gets an Export CSV button. The click handler rebuilds the CSV
