@@ -38,7 +38,13 @@ Components (use only these):
 - Chart {title, chart}: at most 2 per card. Bar, line or area: {"type":"bar"|"line"|"area","categories":[...],"series":[{"name","values":[one number per category]}],"xLabel"?,"yLabel"?}. Pie: {"type":"pie","segments":[{"label","value" > 0}]}.
 - Divider {}: a separator.
 - Actions {} holding LinkButton {label, url}: only for a real URL.
-Every element has type, props and a children array ([] for leaves), and each key is unique.`
+Every element has type, props and a children array ([] for leaves), and each key is unique.
+
+A card is read at a glance on a phone, so write it to scan, not to read:
+- No paragraphs. Each Text is one or two short lines; one point per line.
+- Give each table a caption and keep cells short (about 25 characters); Slack cuts longer cells off.
+- Don't repeat in Text what a table, field or chart already shows; add only what they can't hold, such as a short quote with its date or who should act.
+- Bold only a few words such as a name or number (**Ruanviva**), never a whole line. Subtitles are plain text.`
 
 // Slack turns a second table into a code block, caps a table at 100 rows,
 // and allows 2 charts per message with at most 20 points each.
@@ -54,6 +60,25 @@ function realLineBreaks(value: unknown): unknown {
 	return value
 }
 
+// Slack shows **x** literally (the subtitle keeps it), and won't bold *🔴 x*, so move the emoji out.
+// A table without a caption gets "Table" from the converter; the card's title reads better.
+function polishBlocks(blocks: unknown[], elements: Record<string, { props?: { title?: string } }> = {}): unknown[] {
+	const title = Object.values(elements).find((e) => e.props?.title)?.props?.title
+	const fix = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(fix)
+		if (!value || typeof value !== "object") return value
+		const o = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fix(v)])) as Record<string, unknown>
+		if (o.type === "mrkdwn" && typeof o.text === "string") {
+			o.text = o.text
+				.replace(/\*\*(.+?)\*\*/g, "*$1*")
+				.replace(/\*((?:\p{Extended_Pictographic}\uFE0F?\s*)+)/gu, "$1*")
+		}
+		if (o.type === "data_table" && o.caption === "Table" && title) o.caption = title
+		return o
+	}
+	return blocks.map(fix)
+}
+
 export type SlackCard = { blocks: unknown[]; text: string }
 
 /** Compile the model's JSONL patches (json-render's format) into Slack blocks, or return the problems. */
@@ -64,7 +89,7 @@ export function jsonlToSlackCard(
 		const spec = realLineBreaks(compileSpecStream(jsonl)) as unknown as Spec
 		// The blocks subpath declares its own copy of chat's card type; the object is the same.
 		const card = toCard(spec, { components, limits }) as unknown as Parameters<typeof cardToBlockKit>[0]
-		const blocks: unknown[] = cardToBlockKit(card)
+		const blocks = polishBlocks(cardToBlockKit(card), (spec as { elements?: Record<string, { props?: { title?: string } }> }).elements)
 		if (blocks.some(isTableBlock)) blocks.push(EXPORT_CSV_BUTTON)
 		return { ok: true, card: { blocks, text: cardToFallbackText(card) } }
 	} catch (err) {
