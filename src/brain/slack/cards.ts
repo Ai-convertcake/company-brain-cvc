@@ -64,7 +64,9 @@ export function jsonlToSlackCard(
 		const spec = realLineBreaks(compileSpecStream(jsonl)) as unknown as Spec
 		// The blocks subpath declares its own copy of chat's card type; the object is the same.
 		const card = toCard(spec, { components, limits }) as unknown as Parameters<typeof cardToBlockKit>[0]
-		return { ok: true, card: { blocks: cardToBlockKit(card), text: cardToFallbackText(card) } }
+		const blocks: unknown[] = cardToBlockKit(card)
+		if (blocks.some(isTableBlock)) blocks.push(EXPORT_CSV_BUTTON)
+		return { ok: true, card: { blocks, text: cardToFallbackText(card) } }
 	} catch (err) {
 		if (err instanceof CardSpecError) return { ok: false, issues: err.issues }
 		return { ok: false, issues: [err instanceof Error ? err.message : String(err)] }
@@ -75,4 +77,78 @@ export function jsonlToSlackCard(
 export function withoutCharts(card: SlackCard): SlackCard | undefined {
 	const blocks = card.blocks.filter((b) => (b as { type?: string }).type !== "data_visualization")
 	return blocks.length < card.blocks.length && blocks.length > 0 ? { ...card, blocks } : undefined
+}
+
+// A card with a table gets an Export CSV button. The click handler rebuilds the CSV
+// from the message's own table block, so nothing else needs to be stored.
+export const EXPORT_CSV_ACTION = "brain_card_export_csv"
+const EXPORT_CSV_BUTTON = {
+	type: "actions",
+	elements: [
+		{ type: "button", action_id: EXPORT_CSV_ACTION, value: "csv", text: { type: "plain_text", text: "Export CSV" } },
+	],
+}
+
+function isTableBlock(block: unknown): boolean {
+	const type = (block as { type?: string }).type
+	return type === "data_table" || type === "table"
+}
+
+/** The message's table as CSV, with a BOM so Excel shows Thai correctly. */
+export function tableBlocksToCsv(blocks: unknown[]): string | undefined {
+	const table = blocks.find(isTableBlock) as { rows?: Array<Array<{ text?: string }>> } | undefined
+	if (!table?.rows?.length) return undefined
+	const cell = (c: { text?: string }) => {
+		const v = (c?.text ?? "").replaceAll("**", "")
+		return /[",\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v
+	}
+	return `\uFEFF${table.rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`
+}
+
+export type CardExportClick = {
+	teamId: string
+	userId: string
+	channel: string
+	threadTs: string
+	blocks: unknown[]
+	title?: string
+}
+
+/** Reads a Slack interaction body; returns the click only when it is our Export CSV button. */
+export function parseCardExportPayload(rawBody: Uint8Array): CardExportClick | null {
+	const payload = new URLSearchParams(new TextDecoder().decode(rawBody)).get("payload")
+	if (!payload) return null
+	let p: {
+		type?: string
+		team?: { id?: string }
+		user?: { id?: string }
+		channel?: { id?: string }
+		actions?: Array<{ action_id?: string }>
+		message?: { ts?: string; thread_ts?: string; blocks?: unknown[] }
+	}
+	try {
+		p = JSON.parse(payload)
+	} catch {
+		return null
+	}
+	if (p.type !== "block_actions" || p.actions?.[0]?.action_id !== EXPORT_CSV_ACTION) return null
+	const threadTs = p.message?.thread_ts ?? p.message?.ts
+	if (!p.team?.id || !p.user?.id || !p.channel?.id || !threadTs) return null
+	const blocks = p.message?.blocks ?? []
+	const header = blocks.find((b) => (b as { type?: string }).type === "header") as
+		| { text?: { text?: string } }
+		| undefined
+	return {
+		teamId: p.team.id,
+		userId: p.user.id,
+		channel: p.channel.id,
+		threadTs,
+		blocks,
+		title: header?.text?.text,
+	}
+}
+
+export function csvFilename(title: string | undefined): string {
+	const base = (title ?? "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60)
+	return `${base || "table"}.csv`
 }

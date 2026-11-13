@@ -15,6 +15,8 @@ import {
 	notifySlackAccountLinked,
 } from "@/lib/brain/slack/account-link"
 import { bootstrapSlackWorkspace } from "@/lib/brain/slack/bootstrap"
+import { runCardExport } from "@/lib/brain/slack/card-export"
+import { parseCardExportPayload } from "@/lib/brain/slack/cards"
 import {
 	isBotAddressedByName,
 	resolveBotAddressAliases,
@@ -877,6 +879,16 @@ export const slackRoutes = new Hono<AppContext>()
 
 		if (!verifySlackSignature(rawBody, c.req.raw.headers, signingSecret)) {
 			return c.json({ error: "invalid signature" }, 401)
+		}
+
+		const cardExport = parseCardExportPayload(rawBody)
+		if (cardExport) {
+			c.executionCtx.waitUntil(
+				runCardExport(c.env, cardExport).catch((err) =>
+					console.error("[company-brain] card-export failed:", err),
+				),
+			)
+			return c.body(null, 200)
 		}
 
 		const skillInteraction = parseSkillInteractionPayload(rawBody)
