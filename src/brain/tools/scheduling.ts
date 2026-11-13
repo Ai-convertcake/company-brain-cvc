@@ -56,7 +56,7 @@ export type ScheduledTaskPayload = {
 }
 
 import { isPilotLockdown, scheduledRunMayUseShared } from "./mcp/shared-access"
-import { derivedScheduleFields } from "./schedule-derive"
+import { derivedScheduleFields, isNoUpdateReply, NO_UPDATE } from "./schedule-derive"
 
 export { cronToCadence, derivedScheduleFields } from "./schedule-derive"
 
@@ -395,7 +395,7 @@ async function runScheduledTaskInner(
 		payload.title ?? `${cadence === "weekly" ? "Weekly" : "Daily"} Digest`
 	const framed =
 		payload.kind === "digest"
-			? `Produce the scheduled update "${heading}" to post to the team now. Cover activity from the ${window}, unless the instruction below sets a different time window, which takes priority. Follow this instruction for what to cover:\n\n${payload.instruction}\n\nPost the update as one card with post_card titled "${heading}". Keep everything the instruction asks for, but lay it out as a card even if the instruction describes a text layout: a one-line summary, key counts as Fields or a Grid, a table with one short row per client (status, the key number against target, who acts), then for each client at most three short lines: the problem with its number, the evidence (a short quote or number with its date), and → who should do what. Add a chart when it makes the picture faster than the table, for example a bar chart of how far each client is from target in % (it compares clients that use different measures), or a line for a trend; keep labels short (client names). No paragraphs, and don't repeat what the table already shows. After the card posts, your reply is posted as a separate message, so keep it to one short line with anything the card doesn't say (for example a data source that failed); never repeat the card. If post_card fails or is not available, start your reply with the heading "${heading}" and put the full update there instead. If any data lookup fails or is blocked, say so and that the update may be incomplete. This is read-only: do NOT create, modify, comment, send, or connect anything in any app — only read and summarize; post_card is the only posting allowed.`
+			? `Produce the scheduled update "${heading}" to post to the team now. Cover activity from the ${window}, unless the instruction below sets a different time window, which takes priority. Follow this instruction for what to cover:\n\n${payload.instruction}\n\nPost the update as one card with post_card titled "${heading}". Keep everything the instruction asks for, but lay it out as a card even if the instruction describes a text layout: a one-line summary, key counts as Fields or a Grid, a table with one short row per client (status, the key number against target, who acts), then for each client at most three short lines: the problem with its number, the evidence (a short quote or number with its date), and → who should do what. Add a chart when it makes the picture faster than the table, for example a bar chart of how far each client is from target in % (it compares clients that use different measures), or a line for a trend; keep labels short (client names). No paragraphs, and don't repeat what the table already shows. After the card posts, your reply is posted as a separate message, so keep it to one short line with anything the card doesn't say (for example a data source that failed); never repeat the card. If post_card fails or is not available, start your reply with the heading "${heading}" and put the full update there instead. If any data lookup fails or is blocked, say so and that the update may be incomplete. This is read-only: do NOT create, modify, comment, send, or connect anything in any app — only read and summarize; post_card is the only posting allowed. If the instruction is an alert that should post only when something needs attention, and every check ran and found nothing, do not call post_card and reply with exactly ${NO_UPDATE}. If a check failed, say which one instead; silence must mean all clear.`
 			: `A scheduled reminder you set earlier is now due. Write the message to deliver — your reply text is posted to Slack automatically, so do NOT use any tool to post, send, or connect Slack. Just produce the reminder itself.\n\nReminder: ${payload.instruction}`
 
 	const traceId = generateId()
@@ -457,6 +457,12 @@ async function runScheduledTaskInner(
 	if (out.status !== "completed") {
 		console.warn(
 			`[company-brain] scheduled task ${schedule.id} did not complete status=${out.status}`,
+		)
+		return
+	}
+	if (isNoUpdateReply(out.reply)) {
+		console.log(
+			`[company-brain] scheduled task ${schedule.id} nothing to report; stayed silent trace=${traceId}`,
 		)
 		return
 	}

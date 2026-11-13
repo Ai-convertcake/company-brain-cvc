@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cronToCadence, savesAsAutomation } from "./schedule-derive"
+import { cronToCadence, isNoUpdateReply, savesAsAutomation } from "./schedule-derive"
 
 describe("cronToCadence", () => {
 	it("treats a single weekday as weekly", () => {
@@ -43,5 +43,14 @@ describe("savesAsAutomation", () => {
 		expect(
 			savesAsAutomation({ when: recurring, kind: "digest", deliverTo: "dm" }),
 		).toBe(false)
+	})
+})
+
+describe("isNoUpdateReply", () => {
+	it("treats only a bare NO_UPDATE as silence", () => {
+		expect(isNoUpdateReply("NO_UPDATE")).toBe(true)
+		expect(isNoUpdateReply(" `NO_UPDATE`. ")).toBe(true)
+		expect(isNoUpdateReply("NO_UPDATE but Meta failed")).toBe(false)
+		expect(isNoUpdateReply("ลูกค้า A ต่ำกว่าเป้า 30%")).toBe(false)
 	})
 })

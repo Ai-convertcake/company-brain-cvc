@@ -39,3 +39,8 @@ export function derivedScheduleFields(args: {
 		personalConnectionsOnly: orgScoped ? false : undefined,
 	}
 }
+
+// An alert automation replies with this when nothing needs attention, so it posts nothing.
+export const NO_UPDATE = "NO_UPDATE"
+export const isNoUpdateReply = (reply: string) =>
+	reply.replace(/[`*_.\s]/g, "").toUpperCase() === NO_UPDATE.replace("_", "")
