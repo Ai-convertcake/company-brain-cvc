@@ -12,6 +12,8 @@ export const SUPPORTED_MODELS = [
 	"gpt-5.6",
 	"gpt-5.6-terra",
 	"claude-opus-4.8",
+	"claude-sonnet-5.5",
+	"claude-haiku-5.5",
 	"claude-sonnet-5",
 	"claude-sonnet-4.6",
 	"claude-haiku-4.5",
@@ -62,6 +64,14 @@ const MODEL_INFO = {
 	"gpt-5.6-terra": { modelId: "gpt-5.6-terra", provider: "openai" },
 	"claude-opus-4.8": {
 		modelId: "claude-opus-4-8",
+		provider: "anthropic",
+	},
+	"claude-sonnet-5.5": {
+		modelId: "claude-sonnet-5-5",
+		provider: "anthropic",
+	},
+	"claude-haiku-5.5": {
+		modelId: "claude-haiku-5-5",
 		provider: "anthropic",
 	},
 	"claude-sonnet-5": {
@@ -160,6 +170,8 @@ export function getModelReasoningProviderOptions(
 				} satisfies OpenAIResponsesProviderOptions,
 			}
 		case "claude-opus-4.8":
+		case "claude-sonnet-5.5":
+		case "claude-haiku-5.5":
 		case "claude-sonnet-5":
 			return {
 				anthropic: {
@@ -220,6 +232,8 @@ export function getModelInstantProviderOptions(
 				} satisfies OpenAIResponsesProviderOptions,
 			}
 		case "claude-opus-4.8":
+		case "claude-sonnet-5.5":
+		case "claude-haiku-5.5":
 		case "claude-sonnet-5":
 		case "claude-sonnet-4.6":
 		case "claude-haiku-4.5":

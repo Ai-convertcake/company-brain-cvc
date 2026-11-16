@@ -37,6 +37,7 @@ export const CONTINUATION_MAX_STEPS = 30
 export const LIVE_UPDATE_MAX_STEPS = 12
 
 export const BRAIN_MAIN_MODEL_CHOICES = [
+	"claude-sonnet-5.5",
 	"claude-sonnet-5",
 	"claude-opus-4.8",
 	"claude-sonnet-4.6",
@@ -46,6 +47,7 @@ export const BRAIN_MAIN_MODEL_CHOICES = [
 ] as const satisfies readonly SupportedModel[]
 
 export const BRAIN_TRIAGE_MODEL_CHOICES = [
+	"claude-haiku-5.5",
 	"claude-haiku-4.5",
 	"claude-sonnet-5",
 ] as const satisfies readonly SupportedModel[]
