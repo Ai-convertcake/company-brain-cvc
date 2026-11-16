@@ -4,6 +4,7 @@ import {
 	channelContextLine,
 	connectionsActorMayUse,
 	isApprovedLearningChannel,
+	isApprovedPublicSharedMcpChannel,
 	isApprovedSearchChannel,
 	isNexusLearningChannel,
 	isPilotLockdown,
@@ -43,6 +44,13 @@ describe("shared MCP access", () => {
 		expect(isApprovedSharedMcpChannel(env, "C333")).toBe(false)
 		expect(isApprovedSharedMcpChannel(env, "")).toBe(false)
 		expect(isApprovedSharedMcpChannel({}, "C111")).toBe(false)
+	})
+
+	it("approves public channels only from their own list", () => {
+		const env = { PUBLIC_SHARED_MCP_CHANNELS: "CPUB" }
+		expect(isApprovedPublicSharedMcpChannel(env, "CPUB")).toBe(true)
+		expect(isApprovedPublicSharedMcpChannel(env, "C111")).toBe(false)
+		expect(isApprovedPublicSharedMcpChannel({}, "CPUB")).toBe(false)
 	})
 })
 

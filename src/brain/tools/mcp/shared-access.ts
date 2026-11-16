@@ -10,6 +10,16 @@ export function isApprovedSharedMcpChannel(
 		.some((id) => id.trim() !== "" && id.trim() === channelId)
 }
 
+/** Public Slack channels approved for org-shared MCP tools anyway (PUBLIC_SHARED_MCP_CHANNELS). */
+export function isApprovedPublicSharedMcpChannel(
+	env: Pick<Env, "PUBLIC_SHARED_MCP_CHANNELS">,
+	channelId: string,
+): boolean {
+	return (env.PUBLIC_SHARED_MCP_CHANNELS ?? "")
+		.split(",")
+		.some((id) => id.trim() !== "" && id.trim() === channelId)
+}
+
 /** Private Slack channels the bot may learn from unprompted (LEARNING_CHANNELS). */
 export function isApprovedLearningChannel(
 	env: Pick<Env, "LEARNING_CHANNELS">,

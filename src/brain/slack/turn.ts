@@ -25,7 +25,7 @@ import {
 	isOurSlackBotMessage,
 	originalRequestForConnectAcceptance,
 } from "../prompt/build"
-import { isApprovedSharedMcpChannel } from "../tools/mcp/shared-access"
+import { isApprovedPublicSharedMcpChannel, isApprovedSharedMcpChannel } from "../tools/mcp/shared-access"
 import { getCatalogEntry, isMcpCatalogSlug } from "../tools/mcp/catalog"
 import { startMcpConnect } from "../tools/mcp/connect"
 import {
@@ -2631,10 +2631,11 @@ async function runSlackTurnInner(
 			)
 		: undefined
 	// Private only: a public channel would show the data to everyone and save it
-	// to org-wide memory.
+	// to org-wide memory. PUBLIC_SHARED_MCP_CHANNELS are public channels approved anyway.
 	if (
-		conversationInfo?.isPrivate === true &&
-		isApprovedSharedMcpChannel(brainAgent(agent).env, channel)
+		(conversationInfo?.isPrivate === true &&
+			isApprovedSharedMcpChannel(brainAgent(agent).env, channel)) ||
+		(!isDM && isApprovedPublicSharedMcpChannel(brainAgent(agent).env, channel))
 	) {
 		actor.personalConnectionsOnly = false
 		actor.allowSharedConnections = true
