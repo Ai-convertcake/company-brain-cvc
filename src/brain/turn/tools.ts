@@ -229,7 +229,7 @@ export type AssembleTurnToolsResult =
 			ready: true
 			tools: ToolSet
 			hasApps: boolean
-			connectedAppRouting: "code" | "direct" | "none"
+			connectedAppRouting: "code" | "direct" | "delegated" | "none"
 			toolDiscovery: LazyToolState
 			connectedApps: RuntimeConnectedApp[]
 			mcpClose?: () => Promise<void>
@@ -786,7 +786,7 @@ export async function assembleTurnTools(
 	let hasApps = false
 	let runtimeAppStates: McpRuntimeServerState[] = []
 	let mcpClose: (() => Promise<void>) | undefined
-	let connectedAppRouting: "code" | "direct" | "none" = "none"
+	let connectedAppRouting: "code" | "direct" | "delegated" | "none" = "none"
 	const connectionLister = args.connectionLister ?? listConnectionsForActor
 	const persistedConnections = connectionsActorMayUse(
 		await connectionLister(env, org.id, actor.userId, {
@@ -958,6 +958,12 @@ export async function assembleTurnTools(
 					traceId,
 				}),
 		})
+		// Data pulls must go through the subagent, so the main model never reads raw app output.
+		if (delegateTools.run_app_code) {
+			delete tools.discover_app_methods
+			delete tools.run_app_code
+			connectedAppRouting = "delegated"
+		}
 	}
 	const toolDiscovery = createLazyToolState(
 		{
