@@ -4,7 +4,7 @@ import {
 	scheduleChargeBrainLlmCost,
 } from "../billing/cost"
 
-const ACTIVE_TURN_GATE_MODEL = "claude-haiku-4.5" as const
+const ACTIVE_TURN_GATE_MODEL = "claude-haiku-5.5" as const
 
 export type ActiveTurnGateResult = "ignore" | "append" | "replace"
 

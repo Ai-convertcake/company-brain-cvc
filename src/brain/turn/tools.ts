@@ -60,6 +60,7 @@ import {
 } from "./lazy-tools"
 import { resolveBrainTriageProfile } from "./model-profile"
 import { createProgressTools } from "./progress-tools"
+import { runSubagent, subagentTools } from "./delegate"
 import type { TurnState } from "./state"
 import { createFinishTurnTool, FINISH_TURN_TOOL_NAME } from "./terminal"
 import type {
@@ -937,6 +938,27 @@ export async function assembleTurnTools(
 			traceId,
 		}),
 	)
+	// Hand multi-step data pulls to the cheaper triage model; it reads the big outputs, we get notes.
+	const delegateTools = subagentTools(tools, connectedAppRouting, connectedApps.map((a) => a.access))
+	if (Object.keys(delegateTools).length) {
+		tools.delegate = deps.tool({
+			description:
+				"Hand a multi-step, read-only data pull to a faster research assistant. It runs the lookups (company brain, connected apps and SQL, Slack, web), reads the large results itself and returns short notes with numbers, date ranges, sources and links. Use it for jobs that need several lookups or return large data; do a single quick lookup yourself. It sees no thread, so write one complete job: who or what, the metrics, the date range, and what to return. Call it one job at a time.",
+			inputSchema: deps.z.object({
+				task: deps.z.string().describe("The complete, self-contained job, e.g. \"For clients selling progressive lenses, get CPL, leads, qualified-lead rate and ROAS for Aug-Oct 2026 from the ads data; give numbers per client with the source.\""),
+			}),
+			execute: ({ task }) =>
+				runSubagent({
+					env,
+					profile: resolveBrainTriageProfile(org.metadata),
+					tools: delegateTools,
+					task,
+					abortSignal: args.options?.abortSignal,
+					costLedger: args.costLedger,
+					traceId,
+				}),
+		})
+	}
 	const toolDiscovery = createLazyToolState(
 		{
 			sandbox: Object.keys(sandboxTools),
