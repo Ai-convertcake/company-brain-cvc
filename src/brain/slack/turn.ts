@@ -2652,7 +2652,8 @@ async function runSlackTurnInner(
 	})
 	if (memoryScope.kind !== "dm" && isMemoryReadAllChannel(brainAgent(agent).env, channel)) {
 		const dir = await getChannelDirectory(brainAgent(agent).env, msg.teamId, botToken).catch(() => [])
-		memoryScope.readAllChannelIds = dir.filter((c) => c.isPrivate).map((c) => c.id)
+		// All of the bot's channels: a mention event has no channel_type, so public channels also save under the channel tag.
+		memoryScope.readAllChannelIds = dir.map((c) => c.id)
 	}
 	const privateChannelName = conversationInfo?.name?.trim()
 
