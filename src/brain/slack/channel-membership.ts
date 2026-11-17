@@ -259,3 +259,19 @@ export function readableSlackChannelContainerTagsForUser(
 		return []
 	}
 }
+
+/** Every private channel the bot has seen, as memory tags: for MEMORY_READ_ALL_CHANNELS only. */
+export function allPrivateSlackChannelContainerTags(agent: CompanyBrainAgent, limit = 1000): string[] {
+	try {
+		ensureChannelMembershipTables(agent)
+		const rows = agent.sql<{ channel_id: string }>`
+			SELECT DISTINCT channel_id FROM brain_channel_membership WHERE is_private = 1 LIMIT ${limit}
+		`
+		return rows.map((row) => privateSlackChannelContainerTag(row.channel_id))
+	} catch (error) {
+		captureException(error instanceof Error ? error : new Error(String(error)), {
+			tags: { component: "brain-channel-membership" },
+		})
+		return []
+	}
+}

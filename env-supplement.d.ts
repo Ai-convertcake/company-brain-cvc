@@ -60,6 +60,8 @@ interface Env {
 	SHARED_MCP_CHANNELS?: string
 	/** Comma-separated PUBLIC Slack channel IDs that may still use org-shared MCP tools; everyone there sees the data. */
 	PUBLIC_SHARED_MCP_CHANNELS?: string
+	/** Comma-separated Slack channel IDs that read every private channel's memory (not DMs). */
+	MEMORY_READ_ALL_CHANNELS?: string
 	/** Comma-separated private Slack channel IDs the bot may learn from unprompted. */
 	LEARNING_CHANNELS?: string
 	/** "on" blocks DMs, automatic team invites and automatic channel joins. */
