@@ -26,6 +26,8 @@ import {
 	originalRequestForConnectAcceptance,
 } from "../prompt/build"
 import { isApprovedPublicSharedMcpChannel, isApprovedSharedMcpChannel } from "../tools/mcp/shared-access"
+import { isMemoryReadAllChannel } from "../memory/read-scope"
+import { getChannelDirectory } from "./channel-directory"
 import { getCatalogEntry, isMcpCatalogSlug } from "../tools/mcp/catalog"
 import { startMcpConnect } from "../tools/mcp/connect"
 import {
@@ -2648,6 +2650,10 @@ async function runSlackTurnInner(
 		slackUserId: ev.user,
 		...(conversationInfo ? { conversationInfo } : {}),
 	})
+	if (memoryScope.kind !== "dm" && isMemoryReadAllChannel(brainAgent(agent).env, channel)) {
+		const dir = await getChannelDirectory(brainAgent(agent).env, msg.teamId, botToken).catch(() => [])
+		memoryScope.readAllChannelIds = dir.filter((c) => c.isPrivate).map((c) => c.id)
+	}
 	const privateChannelName = conversationInfo?.name?.trim()
 
 	const seenAt = Date.now()

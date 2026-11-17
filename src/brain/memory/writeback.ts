@@ -96,7 +96,7 @@ export function privateSlackChannelContainerTag(channelId: string): string {
 }
 
 export type SlackMemoryScope =
-	| { kind: "shared"; channelId?: string; channelType?: string }
+	| { kind: "shared"; channelId?: string; channelType?: string; readAllChannelIds?: string[] }
 	| {
 			kind: "dm"
 			channelId?: string
@@ -111,6 +111,8 @@ export type SlackMemoryScope =
 			channelId: string
 			channelType?: string
 			userId?: string
+			/** MEMORY_READ_ALL_CHANNELS: every private channel this turn may also read. */
+			readAllChannelIds?: string[]
 	  }
 
 export function slackMemoryContainerTag(

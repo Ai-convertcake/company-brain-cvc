@@ -1,7 +1,7 @@
 import { SHARED_TEAM_BRAIN_CONTAINER_TAG } from "@/lib/spaces/provisioning"
-import { allPrivateSlackChannelContainerTags, readableSlackChannelContainerTagsForUser } from "../slack/channel-membership"
-import { brainAgent, type CompanyBrainAgent } from "../turn/agent"
-import { type SlackMemoryScope, slackMemoryContainerTag } from "./writeback"
+import { readableSlackChannelContainerTagsForUser } from "../slack/channel-membership"
+import type { CompanyBrainAgent } from "../turn/agent"
+import { privateSlackChannelContainerTag, type SlackMemoryScope, slackMemoryContainerTag } from "./writeback"
 
 // The container tags a turn may READ from — always a superset of the single
 // write tag (slackMemoryContainerTag). Shared Team Brain + the current scope's
@@ -21,8 +21,8 @@ export function resolveBrainReadContainerTags(
 	const scopeTag = slackMemoryContainerTag(scope)
 	if (scopeTag) tags.add(scopeTag)
 	// Channels on MEMORY_READ_ALL_CHANNELS read every private channel's memory (not DMs).
-	if (scope?.kind !== "dm" && scope?.channelId && isMemoryReadAllChannel(brainAgent(agent).env, scope.channelId)) {
-		for (const tag of allPrivateSlackChannelContainerTags(agent)) tags.add(tag)
+	if (scope && scope.kind !== "dm") {
+		for (const id of scope.readAllChannelIds ?? []) tags.add(privateSlackChannelContainerTag(id))
 	}
 	if (scope?.kind === "dm" && scope.slackUserId) {
 		for (const tag of readableSlackChannelContainerTagsForUser(
