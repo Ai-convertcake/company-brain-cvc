@@ -61,7 +61,8 @@ export async function runSubagent(args: {
 			tools: args.tools,
 			stopWhen: stepCountIs(MAX_STEPS),
 			providerOptions: args.profile.providerOptions(args.profile.effort),
-			maxOutputTokens: 2000,
+			// Thinking counts toward this; at 2000 a long pull spent it all and left no findings text.
+			maxOutputTokens: 8000,
 			maxRetries: 1,
 			abortSignal: args.abortSignal,
 		})
@@ -73,7 +74,7 @@ export async function runSubagent(args: {
 		})
 		const used = result.steps.flatMap((s) => s.toolCalls.map((c) => c.toolName))
 		console.log(
-			`[company-brain][${args.traceId}] delegate finish steps=${result.steps.length} tools=${used.join(",") || "-"} in=${result.totalUsage.inputTokens ?? 0} out=${result.totalUsage.outputTokens ?? 0} ms=${Date.now() - started}`,
+			`[company-brain][${args.traceId}] delegate finish steps=${result.steps.length} finish=${result.finishReason} tools=${used.join(",") || "-"} in=${result.totalUsage.inputTokens ?? 0} out=${result.totalUsage.outputTokens ?? 0} ms=${Date.now() - started}`,
 		)
 		const findings = result.text.trim()
 		if (!findings) return { ok: false, error: "The subagent returned nothing. Do this step yourself." }
