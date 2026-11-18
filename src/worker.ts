@@ -1,3 +1,4 @@
+import { getAgentByName } from "agents"
 import { Hono } from "hono"
 import { authRoutes } from "./auth/routes"
 import { sessionMiddleware } from "./auth/session"
@@ -49,6 +50,20 @@ app.route("/brain", brainRoutes)
 app.route("/slack", slackRoutes)
 
 app.get("/health", (c) => c.json({ ok: true }))
+
+// Eval set runner (scripts/eval.ts). Reads company data, so it needs EVAL_KEY.
+app.post("/eval/turn", async (c) => {
+	const key = c.env.EVAL_KEY ?? ""
+	const given = c.req.header("x-eval-key") ?? ""
+	const enc = new TextEncoder()
+	if (!key || given.length !== key.length || !crypto.subtle.timingSafeEqual(enc.encode(given), enc.encode(key)))
+		return c.json({ ok: false, error: "unauthorized" }, 401)
+	const body = await c.req.json<{ orgId: string; question: string; channel: string; slackUserId: string }>()
+	if (!body.orgId || !body.question || !body.channel || !body.slackUserId)
+		return c.json({ ok: false, error: "orgId, question, channel and slackUserId are required" }, 400)
+	const agent = await getAgentByName(c.env.COMPANY_BRAIN_AGENT, body.orgId)
+	return c.json(await agent.runEvalTurn(body))
+})
 
 // Everything else is the app UI; the asset handler serves index.html for
 // client-side routes, so only paths above ever reach this worker.

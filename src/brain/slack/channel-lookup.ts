@@ -54,6 +54,8 @@ export type SlackLookupContext = {
 	memoryContainerTags?: string[]
 	tzOffsetSeconds?: number
 	userNames?: Map<string, string>
+	/** Eval runs: build cards but post nothing to Slack. */
+	dryRunPosts?: boolean
 }
 
 export type ChannelLookupIntent =

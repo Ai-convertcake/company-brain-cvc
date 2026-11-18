@@ -219,7 +219,7 @@ const THREAD_TRIAGE_CONTEXT_LIMIT = 50
 const SLACK_ACK_REACTION = "brain"
 const SLACK_COMPLETED_REPLY_REACTION = "white_check_mark"
 
-function slackMemoryScopeForTurn(args: {
+export function slackMemoryScopeForTurn(args: {
 	isDM: boolean
 	channel: string
 	channelType?: string

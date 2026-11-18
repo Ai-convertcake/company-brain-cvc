@@ -4,3 +4,5 @@ dist/
 .wrangler/
 .DS_Store
 dist-brain/
+eval-results*.json
+.eval-key

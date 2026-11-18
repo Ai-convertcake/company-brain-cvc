@@ -90,6 +90,7 @@ export {
 }
 export { listSkills }
 export { runAdminChat } from "../admin/chat"
+export { runEvalTurn } from "../admin/eval-turn"
 export { listBrainSurfaces } from "../admin/surfaces"
 export { readDraftOutcome } from "../auto-research/outcome"
 export { autoResearchRunState, runAutoResearch } from "../auto-research/run"

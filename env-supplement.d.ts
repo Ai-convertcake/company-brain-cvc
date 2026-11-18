@@ -72,6 +72,8 @@ interface Env {
 	NEXUS_BOT_TOKEN?: string
 	/** Comma-separated MCP slugs known to be read-only, which skip the AI effect check. */
 	READ_ONLY_MCP_SERVERS?: string
+	/** Shared key for POST /eval/turn; the route is off when unset. */
+	EVAL_KEY?: string
 	/** The built app UI (web/), served for every path the worker doesn't own. */
 	ASSETS: Fetcher
 }

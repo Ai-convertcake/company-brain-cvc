@@ -3,7 +3,7 @@ import { CARD_PROMPT, jsonlToSlackCard, withoutCharts } from "../slack/cards"
 import { postSlackMessageRaw } from "../slack/client"
 import type { TurnDeps } from "../turn/deps"
 
-export type PostCardContext = { botToken: string; channel: string; threadTs?: string }
+export type PostCardContext = { botToken: string; channel: string; threadTs?: string; dryRun?: boolean }
 
 /** Posts a formatted card only where this conversation is happening; it takes no destination. */
 export function createPostCardTools(
@@ -23,6 +23,8 @@ export function createPostCardTools(
 					return `The card spec is invalid. Fix it, or answer in plain text:\n- ${out.issues.join("\n- ")}`
 				}
 				const { botToken, channel, threadTs } = ctx
+				const cardPosted = "Card posted. Your reply is posted as its own message under the card, so add only what the card doesn't say: \"→ name: action\" lines, or a source that failed. If there is none, reply with one short sentence giving the verdict in words. Never point to the card (no \"see the card above\"), never repeat its numbers, and never leave the reply empty."
+				if (ctx.dryRun) return cardPosted
 				let posted = await postSlackMessageRaw(botToken, channel, out.card.text, threadTs, out.card.blocks)
 				const noCharts = posted.ok ? undefined : withoutCharts(out.card)
 				if (noCharts) {
@@ -32,7 +34,7 @@ export function createPostCardTools(
 				}
 				if (posted.ok) {
 					console.log(`[company-brain][${traceId}] post_card posted channel=${channel} ts=${posted.ts}`)
-					return "Card posted. Your reply is posted as its own message under the card, so add only what the card doesn't say: \"→ name: action\" lines, or a source that failed. If there is none, reply with one short sentence giving the verdict in words. Never point to the card (no \"see the card above\"), never repeat its numbers, and never leave the reply empty."
+					return cardPosted
 				}
 				// Slack may reject a block type (e.g. data_table); the card's text version still gets through.
 				console.warn(`[company-brain][${traceId}] post_card blocks rejected: ${posted.error}`)

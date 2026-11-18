@@ -8,6 +8,7 @@ import {
 	type Schedule,
 } from "agents"
 import type { AdminChatInput, AdminChatResult } from "../admin/chat"
+import type { EvalTurnInput } from "../admin/eval-turn"
 import type { BrainSurface } from "../admin/surfaces"
 import {
 	AUTO_RESEARCH_CALLBACK,
@@ -633,6 +634,11 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 	// Operator asking about this workspace from the admin console. Read-only.
 	async runAdminChat(input: AdminChatInput): Promise<AdminChatResult> {
 		return (await this.loadImpl()).runAdminChat(this, input)
+	}
+
+	// Eval set: one question run like a Slack mention, posting nothing.
+	async runEvalTurn(input: EvalTurnInput) {
+		return (await this.loadImpl()).runEvalTurn(this, input)
 	}
 
 	// What happened to a sent draft: reactions and thread replies.

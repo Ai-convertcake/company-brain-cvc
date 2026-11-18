@@ -558,7 +558,7 @@ export async function assembleTurnTools(
 			tools,
 			createPostCardTools(
 				deps,
-				{ botToken: slackLookup.botToken, channel: slackLookup.channel, threadTs: slackLookup.threadTs },
+				{ botToken: slackLookup.botToken, channel: slackLookup.channel, threadTs: slackLookup.threadTs, dryRun: slackLookup.dryRunPosts },
 				traceId,
 			),
 		)
