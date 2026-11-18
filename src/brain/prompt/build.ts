@@ -1210,7 +1210,6 @@ export function mapToolLabel(
 	const app = connectedApp(n, input, inputText)
 	const intent = toolIntent(inputText, n, app?.id)
 	if (n === "SEARCH_COMPANY_BRAIN") return "Searching the company brain"
-	if (n === "DELEGATE") return "Pulling the data"
 	if (n === "SEARCH_WEB") return "Searching the web"
 	if (n === "WEB_EXTRACT") return "Reading the page"
 	if (n === "RESOLVE_ENTITY") return "Identifying who that is"

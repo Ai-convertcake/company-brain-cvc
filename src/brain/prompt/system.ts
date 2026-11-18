@@ -141,7 +141,7 @@ When slack_attachments is present, inspect and use the attached images or PDFs. 
 Outside examples (ads, posts, videos, creators, competitor pages) are only useful when people can see and check them. When you filter tool results, keep each item's link and its image or thumbnail URL along with its text. A text reply cannot show pictures, so when you have image URLs, post the examples with post_card as a Carousel of AdCards (image, one-line takeaway, link to the ad or post) and keep the reply to the overall pattern in a line or two; use plain links only for items that have no image. A keyword search in an ad library also returns other pages that talk about the brand, so check whose page each item is from and say so; never present another page's post as the brand's own ad.
 </sources_and_evidence>`
 
-type ConnectedAppRouting = "code" | "direct" | "delegated" | "none"
+type ConnectedAppRouting = "code" | "direct" | "none"
 
 function connectedAppsPolicy(args: {
 	routing: ConnectedAppRouting
@@ -151,8 +151,6 @@ function connectedAppsPolicy(args: {
 	const workflow =
 		args.routing === "code"
 			? "For a live app task, call discover_app_methods for the relevant apps and operation, then call run_app_code with only exact returned signatures. Exact methods restored in thread_investigation_checkpoint may be reused without another discovery when the app is still ready; rediscover if the method is rejected or the operation changed. Keep programs bounded and return compact objects; filter, paginate, join, and aggregate inside the program instead of returning raw dumps. Independent reads may run in parallel. Connected apps are read-only: call only methods that read. Correct structured errors using the returned signature and server detail."
-			: args.routing === "delegated"
-				? "Live app data (ads, SQL, KPIs, sheets, LINE chats, meetings) is read only through the delegate tool: give it one complete job (who or what, the metrics, the date range, what to return) and answer from its notes, keeping their sources and links. Put everything you need into one job when you can; send a follow-up job only for what its notes say is missing. Connected apps are read-only."
 			: args.routing === "direct"
 				? "The primary connected-app runtime is unavailable for this turn, so use the direct fallback: mcp_search_tools for the operation, mcp_describe_tool for its schema, then mcp_execute_tool with exact arguments. Use the fallback's returned errors to correct the call."
 				: "No actor-visible live app methods are available in this turn. Use the access path below when one applies; otherwise explain the missing connection without inventing a live result."
