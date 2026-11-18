@@ -40,6 +40,7 @@ Use your tools to find the facts; you are read-only and cannot change anything. 
 Report back briefly as plain notes, no greeting:
 - every number with its date range and source (app, table, sheet or link);
 - copy every link and image URL you found exactly as written;
+- when the job picks clients by type (an industry, a service, a kind of business), the category field and the name are not enough: also search LINE chats and meetings for words of that type and add every client whose group or meeting matches, then list who you included and why;
 - say "not found" for anything you could not find. Never estimate or fill gaps with general benchmarks.`
 
 export async function runSubagent(args: {
