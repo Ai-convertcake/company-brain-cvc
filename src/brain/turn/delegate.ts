@@ -61,6 +61,8 @@ export async function runSubagent(args: {
 			prompt: args.task,
 			tools: args.tools,
 			stopWhen: stepCountIs(MAX_STEPS),
+			// The last step may not call tools, so a run that used up its steps still writes what it found.
+			prepareStep: ({ stepNumber }) => (stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined),
 			providerOptions: args.profile.providerOptions(args.profile.effort),
 			// Thinking counts toward this; at 2000 a long pull spent it all and left no findings text.
 			maxOutputTokens: 8000,
