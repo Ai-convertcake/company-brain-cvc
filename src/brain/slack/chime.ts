@@ -539,7 +539,11 @@ export async function runSlackChimeIn(
 	const channel = msg.event.channel
 	if (channel) {
 		agent.waitUntil(
-			armChannelObserve(agent, { teamId: msg.teamId, channel }).catch((err) => {
+			armChannelObserve(
+				agent,
+				{ teamId: msg.teamId, channel },
+				msg.event.thread_ts && msg.event.thread_ts !== msg.event.ts ? msg.event.thread_ts : undefined,
+			).catch((err) => {
 				console.warn("[company-brain] channel-observe arm failed:", err)
 			}),
 		)

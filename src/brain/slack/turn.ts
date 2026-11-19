@@ -1,4 +1,5 @@
 import { generateId } from "@repo/lib/generate-id"
+import { armChannelObserve } from "./channel-observe"
 import { decryptToken } from "@/lib/crypto"
 import {
 	companyBrainDenialMessage,
@@ -1925,6 +1926,16 @@ async function runSlackTurnInner(
 	const isMention =
 		ev.type === "app_mention" || isBotMentioned(ev.text, ws.botUserId)
 	const isDM = isDirectMessage(ev)
+	// Learn from people's questions and replies to the brain too, not only chatter
+	// it wasn't asked about. Its own answers stay context only (channel-observe).
+	if (!isDM && ev.channel && !opts?.passiveInvestigation) {
+		const threadTs = ev.thread_ts && ev.thread_ts !== ev.ts ? ev.thread_ts : undefined
+		agent.waitUntil(
+			armChannelObserve(agent, { teamId: msg.teamId, channel: ev.channel }, threadTs).catch((err) => {
+				console.warn("[company-brain] channel-observe arm failed:", err)
+			}),
+		)
+	}
 	const isAssistantThread = isAssistantThreadMessage(ev)
 	const forceFullTurn = opts?.forceFullTurn === true
 	const skipReactions = opts?.skipReactions === true

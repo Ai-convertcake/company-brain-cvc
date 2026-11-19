@@ -160,6 +160,14 @@ export function ensureChannelObserveTables(agent: CompanyBrainAgent): void {
 			updated_at INTEGER NOT NULL
 		)
 	`
+	// Threads that got a reply after their parent was read; the next pass re-reads them.
+	agent.sql`
+		CREATE TABLE IF NOT EXISTS brain_channel_observe_threads (
+			channel_key TEXT NOT NULL,
+			thread_ts TEXT NOT NULL,
+			PRIMARY KEY (channel_key, thread_ts)
+		)
+	`
 	agent.sql`
 		CREATE TABLE IF NOT EXISTS brain_channel_observe_scan (
 			channel_key TEXT PRIMARY KEY,
@@ -779,6 +787,7 @@ function queueChannelObserveArmRetry(
 export async function armChannelObserve(
 	agent: CompanyBrainAgent,
 	payload: ChannelObservePayload,
+	threadTs?: string,
 ): Promise<void> {
 	ensureChannelObserveTables(agent)
 	const epochPayload = {
@@ -786,6 +795,12 @@ export async function armChannelObserve(
 		resetEpoch: getBrainMemoryResetEpoch(agent),
 	}
 	const key = channelKey(epochPayload)
+	if (threadTs) {
+		agent.sql`
+			INSERT OR IGNORE INTO brain_channel_observe_threads (channel_key, thread_ts)
+			VALUES (${key}, ${threadTs})
+		`
+	}
 	const armedAt = nextArmSequence()
 	if (!(await attemptChannelObserveArm(agent, epochPayload, key, armedAt))) {
 		queueChannelObserveArmRetry(agent, epochPayload, key, armedAt)
@@ -1001,7 +1016,36 @@ async function spoolChannelPage(
 			})
 		}
 	}
+	// A thread is read with its parent, so replies posted later (e.g. a person
+	// correcting the brain's answer) are only seen by re-reading the thread.
+	const readThreads = new Set(fresh.filter((m) => m.reply_count).map((m) => m.ts))
+	const marked = agent.sql<{ thread_ts: string }>`
+		SELECT thread_ts FROM brain_channel_observe_threads WHERE channel_key = ${key}
+	`
+	for (const { thread_ts } of marked) {
+		if (readThreads.has(thread_ts)) continue
+		const thread = await getSlackThreadHistory(botToken, payload.channel, thread_ts, {
+			oldest: observeStartTs(cursor, Date.now()),
+			maxMessages: 100,
+		})
+		// ponytail: a thread that fails to read (deleted, no access) is dropped, not retried.
+		if (!thread.ok) continue
+		const parentText = thread.messages.find((m) => m.ts === thread_ts)?.text ?? ""
+		if (keyword && !parentText.toLowerCase().includes(keyword)) continue
+		const parent = parentText.replace(/\s+/g, " ").slice(0, 80)
+		for (const reply of thread.messages) {
+			if (!reply.ts || reply.ts === thread_ts || reply.ts <= cursor) continue
+			rows.push({
+				ts: reply.ts,
+				author: authorOf(reply),
+				text: `[thread reply to: "${parent}"]\n${await textOf(reply)}`,
+			})
+		}
+	}
 	if (!isOwned(agent, key, scheduleId)) return "stale"
+	for (const { thread_ts } of marked) {
+		agent.sql`DELETE FROM brain_channel_observe_threads WHERE channel_key = ${key} AND thread_ts = ${thread_ts}`
+	}
 	for (const row of rows) {
 		agent.sql`
 			INSERT OR IGNORE INTO brain_channel_observe_pending (channel_key, ts, user_id, text)
