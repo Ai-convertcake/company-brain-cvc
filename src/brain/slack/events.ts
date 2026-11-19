@@ -200,6 +200,18 @@ export function isPrivateSlackChannel(
 	return /^C/.test(channel ?? "")
 }
 
+// app_mention events carry no channel_type; then Slack's channel info decides,
+// and only with neither do C-channels default to private.
+export function isPrivateChannelScope(
+	channel: string | undefined,
+	channelType: string | undefined,
+	infoIsPrivate: boolean | undefined,
+): boolean {
+	if (infoIsPrivate === true) return true
+	if (!channelType && infoIsPrivate === false) return false
+	return isPrivateSlackChannel(channel, channelType)
+}
+
 export function isAssistantThreadMessage(ev: SlackEventInner): boolean {
 	if (ev.type !== "message") return false
 	// Agent Messages follow-ups are ordinary IM messages with thread_ts.

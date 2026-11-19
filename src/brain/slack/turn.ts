@@ -137,7 +137,7 @@ import {
 	isBotMentioned,
 	isDirectMessage,
 	isEmojiOnlySlackText,
-	isPrivateSlackChannel,
+	isPrivateChannelScope,
 	isSlackContentMessageSubtype,
 	mentionedUserIds,
 	type SlackTurnMessage,
@@ -247,9 +247,7 @@ export function slackMemoryScopeForTurn(args: {
 	// Privacy signals are intentionally monotonic: a live private event must
 	// win over cached public conversation info, and cached private info remains
 	// the safer scope when the event is ambiguous.
-	const isPrivate =
-		isPrivateSlackChannel(channel, channelType) ||
-		conversationInfo?.isPrivate === true
+	const isPrivate = isPrivateChannelScope(channel, channelType, conversationInfo?.isPrivate)
 
 	return isPrivate
 		? { kind: "private_channel", ...base, ...scopedUser }
