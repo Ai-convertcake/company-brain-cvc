@@ -10,7 +10,7 @@ import { setupRoutes } from "./setup/routes"
 import { hydrateSecrets, rememberPublicUrl } from "./setup/secrets"
 import type { AppContext } from "./types"
 import { bkkDate } from "./brain/reports/creative-overdue"
-import { buildCreativeReport, checkAsanaTasks } from "./brain/reports/creative-overdue-run"
+import { buildCreativeReport, checkAsanaTasks, syncCreativeSheet } from "./brain/reports/creative-overdue-run"
 
 import { Sandbox as BaseSandbox } from "@cloudflare/sandbox"
 
@@ -74,10 +74,15 @@ app.post("/eval/creative-overdue", async (c) => {
 	const enc = new TextEncoder()
 	if (!key || given.length !== key.length || !crypto.subtle.timingSafeEqual(enc.encode(given), enc.encode(key)))
 		return c.json({ ok: false, error: "unauthorized" }, 401)
-	type Body = { today?: string; post?: boolean; weekly?: boolean; orgId?: string; check?: string[] }
+	type Body = { today?: string; post?: boolean; weekly?: boolean; orgId?: string; check?: string[]; sheet?: boolean }
 	const body = await c.req.json<Body>().catch(() => ({}) as Body)
 	const today = body.today ?? bkkDate(new Date())
 	try {
+		// sheet: true updates the Google Sheet only, without posting to Slack.
+		if (body.sheet) {
+			const r = await buildCreativeReport(c.env, today)
+			return c.json(await syncCreativeSheet(c.env, r.open, today))
+		}
 		if (body.check?.length) return c.json({ ok: true, tasks: await checkAsanaTasks(c.env, body.check) })
 		// post: true sends one real post to CREATIVE_REPORT_CHANNEL now, for testing.
 		if (body.post) {

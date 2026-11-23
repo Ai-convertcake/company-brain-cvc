@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { backlog, cleanTitle, dailyReport, isLate, matchMembers, parseTeam, skipByTitle, windowStats, windows } from "./creative-overdue"
+import { backlog, cleanTitle, dailyReport, mergeSheetRows, isLate, matchMembers, parseTeam, skipByTitle, windowStats, windows } from "./creative-overdue"
 
 const t = (due_on: string | null, completed_at: string | null) => ({
 	gid: Math.random().toString(),
@@ -58,5 +58,20 @@ describe("creative overdue", () => {
 		expect(r.matched.map((m) => [m.label, m.gid])).toEqual([["Ami", "1"], ["Bew", "2"], ["Nam", "5"], ["Key", "999"]])
 		expect(r.unmatched).toEqual(["Jaipum"])
 		expect(r.ambiguous[0]?.label).toBe("Joy")
+	})
+})
+
+describe("sheet merge", () => {
+	const task = (gid: string, person = "Bew") => ({ ...t("2026-11-20", null), gid, name: `T${gid}`, person, team: "Creative Content", permalink_url: `https://app.asana.com/x/task/${gid}`, projects: [{ name: "SIS" }] })
+	it("marks today's overdue Yes, counts the day once, adds new tasks, sets the rest No", () => {
+		const existing = [
+			["Creative Content", "Bew", "Yes", "3", "2026-11-20", "2026-11-23", "#ch", "old", "https://app.asana.com/1/2/project/3/task/111"],
+			["Creative Content", "Ami", "Yes", "1", "2026-11-22", "2026-11-22", "#ch", "gone", "https://app.asana.com/1/2/task/222"],
+		]
+		const once = mergeSheetRows(existing, [task("111"), task("333", "Pond")], "2026-11-24")
+		expect(once.map((r) => [r[2], r[3], r[5]])).toEqual([["Yes", "4", "2026-11-24"], ["No", "1", "2026-11-22"], ["Yes", "1", "2026-11-24"]])
+		expect(once[2]?.[6]).toBe("SIS")
+		const again = mergeSheetRows(once, [task("111")], "2026-11-24")
+		expect(again[0]?.[3]).toBe("4")
 	})
 })

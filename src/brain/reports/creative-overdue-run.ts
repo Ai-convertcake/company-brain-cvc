@@ -1,4 +1,5 @@
 import { postSlackMessageRaw } from "../slack/client"
+import { sheetValues } from "./google-sheets"
 import { loadOrgSlackContext } from "../slack/org-context"
 import { brainAgent, type CompanyBrainAgent } from "../turn/agent"
 import {
@@ -6,6 +7,9 @@ import {
 	type AsanaUser,
 	bkkDate,
 	addDays,
+	backlog,
+	mergeSheetRows,
+	SHEET_HEADER,
 	dailyReport,
 	matchMembers,
 	type MemberTask,
@@ -50,17 +54,33 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 		seen.add(m.gid)
 		const list = await asanaList<AsanaTask>(
 			env.ASANA_TOKEN,
-			`/tasks?assignee=${m.gid}&workspace=${ws}&completed_since=${since}&opt_fields=name,due_on,completed,completed_at,permalink_url`,
+			`/tasks?assignee=${m.gid}&workspace=${ws}&completed_since=${since}&opt_fields=name,due_on,completed,completed_at,permalink_url,projects.name`,
 		)
 		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label, team: m.team })
 	}
 	const all = skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES)
 	return {
+		open: backlog(all, windows(today).yesterday),
 		daily: dailyReport(all, today),
 		weekly: weeklyReport(all, today),
 		team,
 		taskCount: all.length,
 	}
+}
+
+/** Updates the overdue sheet in place: same columns, one row per task, never deletes rows. */
+export async function syncCreativeSheet(
+	env: Pick<Env, "GOOGLE_SA_JSON" | "CREATIVE_SHEET_ID" | "CREATIVE_SHEET_TAB">,
+	open: MemberTask[],
+	today: string,
+) {
+	if (!env.GOOGLE_SA_JSON || !env.CREATIVE_SHEET_ID || !env.CREATIVE_SHEET_TAB) return { ok: false, error: "sheet_not_configured" }
+	const tab = `'${env.CREATIVE_SHEET_TAB.replace(/'/g, "''")}'`
+	const sheet = await sheetValues(env.GOOGLE_SA_JSON, env.CREATIVE_SHEET_ID, `${tab}!A1:I`)
+	const [header, ...rows] = await sheet.read()
+	const merged = mergeSheetRows(rows, open, today)
+	await sheet.write(`${tab}!A1`, [header?.length ? SHEET_HEADER.map((h, i) => header[i] || h) : SHEET_HEADER, ...merged])
+	return { ok: true, rows: merged.length, stillOverdue: merged.filter((r) => r[2] === "Yes").length }
 }
 
 /** Looks up tasks one by one, to see why a task is missing from the report (no access, other assignee, done). */
@@ -87,13 +107,20 @@ export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: 
 	const env = brainAgent(agent).env
 	const slack = await loadOrgSlackContext(agent)
 	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
-	const report = await buildCreativeReport(env, bkkDate(new Date()))
+	const today = bkkDate(new Date())
+	const report = await buildCreativeReport(env, today)
 	const post = (r: { text: string; blocks: unknown[] }) =>
 		postSlackMessageRaw(slack.botToken, env.CREATIVE_REPORT_CHANNEL ?? "", r.text, undefined, r.blocks)
 	const daily = await post(report.daily)
 	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
 	const weekly = opts.weekly ? await post(report.weekly) : undefined
-	return { ok: daily.ok && (weekly?.ok ?? true), error: daily.error ?? weekly?.error }
+	// The sheet must not block the Slack post; a failure is logged and reported.
+	const sheet = await syncCreativeSheet(env, report.open, today).catch((err: unknown) => ({
+		ok: false,
+		error: err instanceof Error ? err.message : String(err),
+	}))
+	if (!sheet.ok) console.error(`[company-brain] creative sheet sync: ${"error" in sheet ? sheet.error : ""}`)
+	return { ok: daily.ok && (weekly?.ok ?? true), error: daily.error ?? weekly?.error, sheet }
 }
 
 /** One daily schedule at 09:30 Bangkok while the report is enabled. */

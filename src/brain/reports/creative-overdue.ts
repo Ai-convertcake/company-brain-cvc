@@ -8,6 +8,7 @@ export type AsanaTask = {
 	completed: boolean
 	completed_at: string | null
 	permalink_url: string
+	projects?: Array<{ name: string }>
 }
 export type AsanaUser = { gid: string; name: string; email?: string }
 export type Member = { label: string; team: string; gid?: string }
@@ -211,4 +212,56 @@ export function weeklyReport(tasks: MemberTask[], today: string) {
 		FOOTER,
 	]
 	return { text: `Creative Team - Weekly Task Overdue ${rate(s.pct)}`, blocks }
+}
+
+// Google Sheet: same columns as the "Creative Team Overdue Tasks" sheet. One row per task, matched by
+// Asana task id; rows are never deleted. Each daily run marks today's still-overdue tasks "Yes",
+// counts the day once, and sets every other row to "No".
+export const SHEET_HEADER = [
+	"Team",
+	"Person",
+	"Still overdue on Today",
+	"Days reminded",
+	"First reminded",
+	"Last reminded",
+	"Channel",
+	"Task",
+	"Asana link",
+]
+
+const taskIdOf = (link: string | undefined) => link?.match(/task\/(\d+)/)?.[1]
+
+export function mergeSheetRows(existing: string[][], open: MemberTask[], today: string): string[][] {
+	const rows = existing.map((r) => SHEET_HEADER.map((_, i) => r[i] ?? ""))
+	const byId = new Map<string, string[]>()
+	for (const r of rows) {
+		const id = taskIdOf(r[8])
+		if (id) byId.set(id, r)
+		r[2] = "No"
+	}
+	for (const t of open) {
+		const r = byId.get(t.gid)
+		if (r) {
+			r[2] = "Yes"
+			if (r[5] !== today) {
+				r[3] = String((Number(r[3]) || 0) + 1)
+				r[5] = today
+			}
+			continue
+		}
+		const row = [
+			t.team ?? "",
+			t.person,
+			"Yes",
+			"1",
+			today,
+			today,
+			(t.projects ?? []).map((p) => p.name).join(", "),
+			t.name,
+			t.permalink_url,
+		]
+		rows.push(row)
+		byId.set(t.gid, row)
+	}
+	return rows
 }
