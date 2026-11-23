@@ -63,6 +63,20 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 	}
 }
 
+/** Looks up tasks one by one, to see why a task is missing from the report (no access, other assignee, done). */
+export async function checkAsanaTasks(env: Pick<Env, "ASANA_TOKEN">, gids: string[]) {
+	if (!env.ASANA_TOKEN) throw new Error("ASANA_TOKEN not set")
+	const out = []
+	for (const gid of gids.slice(0, 50)) {
+		const res = await fetch(
+			`https://app.asana.com/api/1.0/tasks/${encodeURIComponent(gid)}?opt_fields=name,assignee.name,assignee.email,due_on,completed,completed_at,projects.name`,
+			{ headers: { authorization: `Bearer ${env.ASANA_TOKEN}` } },
+		)
+		out.push({ gid, status: res.status, ...(res.ok ? ((await res.json()) as { data: unknown }) : {}) })
+	}
+	return out
+}
+
 export async function runCreativeOverdueReport(agent: CompanyBrainAgent): Promise<void> {
 	if (brainAgent(agent).env.CREATIVE_REPORT_ENABLED !== "true") return
 	await postCreativeOverdueReport(agent, { weekly: windows(bkkDate(new Date())).isMonday })
