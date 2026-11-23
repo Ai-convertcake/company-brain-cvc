@@ -14,6 +14,7 @@ import {
 	matchMembers,
 	type MemberTask,
 	parseTeam,
+	onlyProjects,
 	skipByTitle,
 	weeklyReport,
 	windows,
@@ -22,7 +23,7 @@ import {
 // Daily (and Monday weekly) Creative-team overdue report, read straight from Asana.
 // Posts only when CREATIVE_REPORT_ENABLED is "true"; /eval/creative-overdue previews without posting.
 
-type ReportEnv = Pick<Env, "ASANA_TOKEN" | "ASANA_WORKSPACE_GID" | "CREATIVE_TEAM" | "CREATIVE_REPORT_SKIP_TITLES">
+type ReportEnv = Pick<Env, "ASANA_TOKEN" | "ASANA_WORKSPACE_GID" | "CREATIVE_TEAM" | "CREATIVE_REPORT_SKIP_TITLES" | "CREATIVE_REPORT_PROJECTS">
 
 async function asanaList<T>(token: string, path: string): Promise<T[]> {
 	const out: T[] = []
@@ -58,7 +59,7 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 		)
 		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label, team: m.team })
 	}
-	const all = skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES)
+	const all = onlyProjects(skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES), env.CREATIVE_REPORT_PROJECTS)
 	return {
 		open: backlog(all, windows(today).yesterday),
 		daily: dailyReport(all, today),

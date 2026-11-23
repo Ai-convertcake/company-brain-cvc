@@ -112,6 +112,12 @@ export function cleanTitle(title: string): string {
 		.trim()
 }
 
+/** Keeps tasks in at least one of the comma-separated Asana projects (by name); no list keeps everything. */
+export function onlyProjects<T extends AsanaTask>(tasks: T[], names: string | undefined): T[] {
+	const list = (names ?? "").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
+	return list.length ? tasks.filter((t) => (t.projects ?? []).some((p) => list.includes(p.name.trim().toLowerCase()))) : tasks
+}
+
 /** Drops tasks whose title contains any of the comma-separated phrases (e.g. calendar items). */
 export function skipByTitle<T extends AsanaTask>(tasks: T[], phrases: string | undefined): T[] {
 	const list = (phrases ?? "").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)

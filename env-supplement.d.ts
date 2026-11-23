@@ -97,6 +97,8 @@ interface Env {
 	CREATIVE_REPORT_ENABLED?: string
 	/** Comma-separated title phrases to leave out, e.g. calendar items. */
 	CREATIVE_REPORT_SKIP_TITLES?: string
+	/** Comma-separated Asana project names; only tasks in one of them are counted. */
+	CREATIVE_REPORT_PROJECTS?: string
 	/** Google service account key JSON (secret). The sheet must be shared with its client_email. */
 	GOOGLE_SA_JSON?: string
 	CREATIVE_SHEET_ID?: string
