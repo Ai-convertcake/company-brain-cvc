@@ -39,6 +39,7 @@ import {
 	ensureNexusLearningSchedule,
 	reconcileChannelObserveSchedules,
 } from "../slack/channel-observe"
+import { ensureCreativeOverdueSchedule } from "../reports/creative-overdue-run"
 import { ensureChimeBudgetTables } from "../slack/chime-budget"
 import {
 	ensureSlackEventStoreTables,
@@ -91,6 +92,7 @@ export {
 export { listSkills }
 export { runAdminChat } from "../admin/chat"
 export { runEvalTurn } from "../admin/eval-turn"
+export { postCreativeOverdueReport, runCreativeOverdueReport } from "../reports/creative-overdue-run"
 export { listBrainSurfaces } from "../admin/surfaces"
 export { readDraftOutcome } from "../auto-research/outcome"
 export { autoResearchRunState, runAutoResearch } from "../auto-research/run"
@@ -193,6 +195,7 @@ export async function onStart(agent: CompanyBrainAgent): Promise<void> {
 	const repairs = await Promise.allSettled([
 		reconcileChannelObserveSchedules(agent),
 		ensureNexusLearningSchedule(agent),
+		ensureCreativeOverdueSchedule(agent),
 		ensureMemoryReviewSchedule(agent),
 		reconcilePostTurnReflectSchedules(agent),
 		reconcileTeamInviteSchedule(agent),

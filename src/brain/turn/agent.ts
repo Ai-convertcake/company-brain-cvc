@@ -571,6 +571,14 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		return (await this.loadImpl()).runNexusLearning(this)
 	}
 
+	async runCreativeOverdueReport(): Promise<void> {
+		return (await this.loadImpl()).runCreativeOverdueReport(this)
+	}
+
+	async postCreativeOverdueReport(opts: { weekly: boolean }) {
+		return (await this.loadImpl()).postCreativeOverdueReport(this, opts)
+	}
+
 	async runMemoryReview(): Promise<void> {
 		return (await this.loadImpl()).runMemoryReview(this)
 	}

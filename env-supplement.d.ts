@@ -87,3 +87,12 @@ declare module "*.wasm" {
 	const module: WebAssembly.Module
 	export default module
 }
+
+/** Creative team overdue report (src/brain/reports). ASANA_TOKEN is a secret; the rest are vars. */
+interface Env {
+	ASANA_TOKEN?: string
+	ASANA_WORKSPACE_GID?: string
+	CREATIVE_TEAM?: string
+	CREATIVE_REPORT_CHANNEL?: string
+	CREATIVE_REPORT_ENABLED?: string
+}

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest"
+import { backlog, isLate, matchMembers, parseTeam, windowStats, windows } from "./creative-overdue"
+
+const t = (due_on: string | null, completed_at: string | null) => ({
+	gid: Math.random().toString(),
+	name: "t",
+	due_on,
+	completed: completed_at !== null,
+	completed_at,
+	permalink_url: "u",
+})
+
+describe("creative overdue", () => {
+	it("late = not done by end of due date, Bangkok time", () => {
+		expect(isLate(t("2026-11-22", null))).toBe(true)
+		expect(isLate(t("2026-11-22", "2026-11-22T16:59:00Z"))).toBe(false) // 23:59 BKK on the 22nd
+		expect(isLate(t("2026-11-22", "2026-11-22T17:01:00Z"))).toBe(true) // 00:01 BKK on the 23rd
+		expect(isLate(t(null, null))).toBe(false)
+	})
+	it("% over tasks due in the window; null when none due", () => {
+		const tasks = [t("2026-11-21", null), t("2026-11-21", "2026-11-20T03:00:00Z"), t(null, null)]
+		expect(windowStats(tasks, "2026-11-21", "2026-11-21")).toMatchObject({ due: 2, pct: 50 })
+		expect(windowStats(tasks, "2026-11-22", "2026-11-22").pct).toBeNull()
+	})
+	it("backlog keeps open tasks due on or before the day, oldest first", () => {
+		const b = backlog([t("2026-11-20", null), t("2026-11-01", null), t("2026-11-23", null), t("2026-11-01", "2026-11-02T00:00:00Z")], "2026-11-22")
+		expect(b.map((x) => x.due_on)).toEqual(["2026-11-01", "2026-11-20"])
+	})
+	it("windows: yesterday and last Monday–Sunday", () => {
+		expect(windows("2026-11-23")).toEqual({ yesterday: "2026-11-22", weekFrom: "2026-11-16", weekTo: "2026-11-22", isMonday: true })
+		expect(windows("2026-11-26").weekFrom).toBe("2026-11-16")
+	})
+	it("matches team names to Asana users", () => {
+		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy; Graphic Designer: Key=999")
+		const users = [
+			{ gid: "1", name: "Ami Amika" },
+			{ gid: "2", name: "Bew", email: "bew@x.com" },
+			{ gid: "3", name: "Joy A" },
+			{ gid: "4", name: "Joy B" },
+		]
+		const r = matchMembers(team, users)
+		expect(r.matched.map((m) => [m.label, m.gid])).toEqual([["Ami", "1"], ["Bew", "2"], ["Key", "999"]])
+		expect(r.unmatched).toEqual(["Jaipum"])
+		expect(r.ambiguous[0]?.label).toBe("Joy")
+	})
+})

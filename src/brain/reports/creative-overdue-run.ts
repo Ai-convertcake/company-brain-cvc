@@ -1,0 +1,92 @@
+import { postSlackMessageRaw } from "../slack/client"
+import { loadOrgSlackContext } from "../slack/org-context"
+import { brainAgent, type CompanyBrainAgent } from "../turn/agent"
+import {
+	type AsanaTask,
+	type AsanaUser,
+	bkkDate,
+	addDays,
+	dailyText,
+	matchMembers,
+	type MemberTask,
+	parseTeam,
+	weeklyText,
+	windows,
+} from "./creative-overdue"
+
+// Daily (and Monday weekly) Creative-team overdue report, read straight from Asana.
+// Posts only when CREATIVE_REPORT_ENABLED is "true"; /eval/creative-overdue previews without posting.
+
+type ReportEnv = Pick<Env, "ASANA_TOKEN" | "ASANA_WORKSPACE_GID" | "CREATIVE_TEAM">
+
+async function asanaList<T>(token: string, path: string): Promise<T[]> {
+	const out: T[] = []
+	let offset = ""
+	do {
+		const url = new URL(`https://app.asana.com/api/1.0${path}`)
+		url.searchParams.set("limit", "100")
+		if (offset) url.searchParams.set("offset", offset)
+		const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
+		if (!res.ok) throw new Error(`asana ${res.status} on ${url.pathname}`)
+		const body = (await res.json()) as { data: T[]; next_page?: { offset?: string } | null }
+		out.push(...body.data)
+		offset = body.next_page?.offset ?? ""
+	} while (offset)
+	return out
+}
+
+export async function buildCreativeReport(env: ReportEnv, today: string) {
+	if (!env.ASANA_TOKEN || !env.ASANA_WORKSPACE_GID || !env.CREATIVE_TEAM) throw new Error("creative report not configured")
+	const ws = env.ASANA_WORKSPACE_GID
+	const users = await asanaList<AsanaUser>(env.ASANA_TOKEN, `/users?workspace=${ws}&opt_fields=name,email`)
+	const team = matchMembers(parseTeam(env.CREATIVE_TEAM), users)
+	// Look back far enough that tasks finished early still count in the window's total.
+	const since = `${addDays(windows(today).weekFrom, -60)}T00:00:00Z`
+	const tasks = new Map<string, MemberTask>()
+	const seen = new Set<string>()
+	for (const m of team.matched) {
+		if (seen.has(m.gid)) continue
+		seen.add(m.gid)
+		const list = await asanaList<AsanaTask>(
+			env.ASANA_TOKEN,
+			`/tasks?assignee=${m.gid}&workspace=${ws}&completed_since=${since}&opt_fields=name,due_on,completed,completed_at,permalink_url`,
+		)
+		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label })
+	}
+	const all = [...tasks.values()]
+	return {
+		daily: dailyText(all, today),
+		weekly: weeklyText(all, today),
+		team,
+		taskCount: all.length,
+	}
+}
+
+export async function runCreativeOverdueReport(agent: CompanyBrainAgent): Promise<void> {
+	if (brainAgent(agent).env.CREATIVE_REPORT_ENABLED !== "true") return
+	await postCreativeOverdueReport(agent, { weekly: windows(bkkDate(new Date())).isMonday })
+}
+
+/** Posts to CREATIVE_REPORT_CHANNEL now. Used by the schedule and by /eval/creative-overdue for a test post. */
+export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: { weekly: boolean }) {
+	const env = brainAgent(agent).env
+	const slack = await loadOrgSlackContext(agent)
+	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
+	const report = await buildCreativeReport(env, bkkDate(new Date()))
+	const post = (text: string) => postSlackMessageRaw(slack.botToken, env.CREATIVE_REPORT_CHANNEL ?? "", text)
+	const daily = await post(report.daily)
+	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
+	const weekly = opts.weekly ? await post(report.weekly) : undefined
+	return { ok: daily.ok && (weekly?.ok ?? true), error: daily.error ?? weekly?.error }
+}
+
+/** One daily schedule at 09:30 Bangkok while the report is enabled. */
+export async function ensureCreativeOverdueSchedule(agent: CompanyBrainAgent): Promise<void> {
+	const env = brainAgent(agent).env
+	const existing = agent.getSchedules().filter((s) => s.callback === "runCreativeOverdueReport")
+	if (env.CREATIVE_REPORT_ENABLED !== "true") {
+		await Promise.all(existing.map((s) => agent.cancelSchedule(s.id)))
+		return
+	}
+	if (!existing.some((s) => s.type === "cron")) await agent.schedule("30 2 * * *", "runCreativeOverdueReport")
+}

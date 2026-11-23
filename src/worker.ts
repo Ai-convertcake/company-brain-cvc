@@ -9,6 +9,8 @@ import { ensureMigrated } from "./db/migrate"
 import { setupRoutes } from "./setup/routes"
 import { hydrateSecrets, rememberPublicUrl } from "./setup/secrets"
 import type { AppContext } from "./types"
+import { bkkDate } from "./brain/reports/creative-overdue"
+import { buildCreativeReport } from "./brain/reports/creative-overdue-run"
 
 import { Sandbox as BaseSandbox } from "@cloudflare/sandbox"
 
@@ -63,6 +65,29 @@ app.post("/eval/turn", async (c) => {
 		return c.json({ ok: false, error: "orgId, question, channel and slackUserId are required" }, 400)
 	const agent = await getAgentByName(c.env.COMPANY_BRAIN_AGENT, body.orgId)
 	return c.json(await agent.runEvalTurn(body))
+})
+
+// Preview of the Creative overdue report; posts nothing.
+app.post("/eval/creative-overdue", async (c) => {
+	const key = c.env.EVAL_KEY ?? ""
+	const given = c.req.header("x-eval-key") ?? ""
+	const enc = new TextEncoder()
+	if (!key || given.length !== key.length || !crypto.subtle.timingSafeEqual(enc.encode(given), enc.encode(key)))
+		return c.json({ ok: false, error: "unauthorized" }, 401)
+	type Body = { today?: string; post?: boolean; weekly?: boolean; orgId?: string }
+	const body = await c.req.json<Body>().catch(() => ({}) as Body)
+	const today = body.today ?? bkkDate(new Date())
+	try {
+		// post: true sends one real post to CREATIVE_REPORT_CHANNEL now, for testing.
+		if (body.post) {
+			if (!body.orgId) return c.json({ ok: false, error: "orgId is required to post" }, 400)
+			const agent = await getAgentByName(c.env.COMPANY_BRAIN_AGENT, body.orgId)
+			return c.json(await agent.postCreativeOverdueReport({ weekly: body.weekly === true }))
+		}
+		return c.json({ ok: true, today, ...(await buildCreativeReport(c.env, today)) })
+	} catch (err) {
+		return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 500)
+	}
 })
 
 // Everything else is the app UI; the asset handler serves index.html for
