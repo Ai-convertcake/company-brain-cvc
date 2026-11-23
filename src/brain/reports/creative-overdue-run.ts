@@ -10,6 +10,7 @@ import {
 	matchMembers,
 	type MemberTask,
 	parseTeam,
+	skipByTitle,
 	weeklyText,
 	windows,
 } from "./creative-overdue"
@@ -17,7 +18,7 @@ import {
 // Daily (and Monday weekly) Creative-team overdue report, read straight from Asana.
 // Posts only when CREATIVE_REPORT_ENABLED is "true"; /eval/creative-overdue previews without posting.
 
-type ReportEnv = Pick<Env, "ASANA_TOKEN" | "ASANA_WORKSPACE_GID" | "CREATIVE_TEAM">
+type ReportEnv = Pick<Env, "ASANA_TOKEN" | "ASANA_WORKSPACE_GID" | "CREATIVE_TEAM" | "CREATIVE_REPORT_SKIP_TITLES">
 
 async function asanaList<T>(token: string, path: string): Promise<T[]> {
 	const out: T[] = []
@@ -53,7 +54,7 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 		)
 		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label })
 	}
-	const all = [...tasks.values()]
+	const all = skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES)
 	return {
 		daily: dailyText(all, today),
 		weekly: weeklyText(all, today),

@@ -94,9 +94,24 @@ export function matchMembers(members: Member[], users: AsanaUser[]) {
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+/** Emoji and Slack markup characters break a link's text, so titles drop them. */
+export function cleanTitle(title: string): string {
+	return title
+		.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "")
+		.replace(/[*_~`]/g, "")
+		.replace(/\s+/g, " ")
+		.trim()
+}
+
+/** Drops tasks whose title contains any of the comma-separated phrases (e.g. calendar items). */
+export function skipByTitle<T extends AsanaTask>(tasks: T[], phrases: string | undefined): T[] {
+	const list = (phrases ?? "").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
+	return list.length ? tasks.filter((t) => !list.some((p) => t.name.toLowerCase().includes(p))) : tasks
+}
 const fmtDay = (day: string) =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-const line = (t: MemberTask) => `• ${esc(t.person)} - <${t.permalink_url}|${esc(t.name)}> (due ${fmtDay(t.due_on ?? "")})`
+const line = (t: MemberTask) => `• ${esc(t.person)} - <${t.permalink_url}|${esc(cleanTitle(t.name))}> (due ${fmtDay(t.due_on ?? "")})`
 const pctText = (pct: number | null) => (pct === null ? "`–`" : `\`${pct}%\``)
 
 export function dailyText(tasks: MemberTask[], today: string): string {

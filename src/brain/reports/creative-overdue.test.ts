@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { backlog, isLate, matchMembers, parseTeam, windowStats, windows } from "./creative-overdue"
+import { backlog, cleanTitle, isLate, matchMembers, parseTeam, skipByTitle, windowStats, windows } from "./creative-overdue"
 
 const t = (due_on: string | null, completed_at: string | null) => ({
 	gid: Math.random().toString(),
@@ -29,6 +29,13 @@ describe("creative overdue", () => {
 	it("windows: yesterday and last Monday–Sunday", () => {
 		expect(windows("2026-11-23")).toEqual({ yesterday: "2026-11-22", weekFrom: "2026-11-16", weekTo: "2026-11-22", isMonday: true })
 		expect(windows("2026-11-26").weekFrom).toBe("2026-11-16")
+	})
+	it("cleans titles and skips listed phrases", () => {
+		expect(cleanTitle("🔴 [VE] Shooting 🎥 • Recovery me")).toBe("[VE] Shooting • Recovery me")
+		expect(cleanTitle("CS: Creative Direction (Pitch) *with-creative client*")).toBe("CS: Creative Direction (Pitch) with-creative client")
+		const tasks = [{ ...t("2026-05-01", null), name: "🗓: Public Holiday" }, t("2026-05-01", null)]
+		expect(skipByTitle(tasks, "public holiday, ").length).toBe(1)
+		expect(skipByTitle(tasks, undefined).length).toBe(2)
 	})
 	it("matches team names to Asana users", () => {
 		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy; Graphic Designer: Key=999")

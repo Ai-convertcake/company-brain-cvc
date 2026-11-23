@@ -45,6 +45,7 @@
 		"CREATIVE_TEAM": "Creative Content: Aom, Bew, Poon, Jaipum, Ami, Nam, Pond, Game, Poy, Tough House, Areehouse, CS; Graphic Designer: Boon, Joy, Key, Fah, Yene, Bia, GD",
 		"CREATIVE_REPORT_CHANNEL": "C0B1ZT7S1HV",
 		"CREATIVE_REPORT_ENABLED": "false",
+		"CREATIVE_REPORT_SKIP_TITLES": "Public Holiday",
 		"LEARNING_CHANNELS": "C08M0F5R50W,C056FDJMHM4,C0839K7P8DA",
 		// "on": no DMs, no automatic team invites, no automatic channel joins.
 		"PILOT_LOCKDOWN": "on",
