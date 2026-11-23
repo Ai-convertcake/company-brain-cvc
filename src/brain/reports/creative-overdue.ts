@@ -163,7 +163,7 @@ export function dailyReport(tasks: MemberTask[], today: string) {
 	const open = backlog(tasks, yesterday)
 	const people = new Set(open.map((t) => t.person)).size
 	const blocks: Block[] = [
-		{ type: "header", text: { type: "plain_text", text: `Creative Team · Daily Overdue ${rate(s.pct)}` } },
+		{ type: "header", text: { type: "plain_text", text: `🚨 Creative Team · Daily Overdue ${rate(s.pct)}`, emoji: true } },
 		context(`Tasks due ${range(dailyFrom, yesterday)}  ·  report for ${fmtDay(today)}`),
 		{
 			type: "section",
@@ -188,7 +188,7 @@ export function weeklyReport(tasks: MemberTask[], today: string) {
 	const s = windowStats(tasks, weekFrom, weekTo)
 	const stillOpen = s.late.filter((t) => !t.completed).length
 	const blocks: Block[] = [
-		{ type: "header", text: { type: "plain_text", text: `Creative Team · Weekly Overdue ${rate(s.pct)}` } },
+		{ type: "header", text: { type: "plain_text", text: `📊 Creative Team · Weekly Overdue ${rate(s.pct)}`, emoji: true } },
 		context(`Tasks due ${range(weekFrom, weekTo)}`),
 		{
 			type: "section",
