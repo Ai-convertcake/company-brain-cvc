@@ -38,15 +38,16 @@ describe("creative overdue", () => {
 		expect(skipByTitle(tasks, undefined).length).toBe(2)
 	})
 	it("matches team names to Asana users", () => {
-		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy; Graphic Designer: Key=999")
+		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy, Nam=nam@gmail.com; Graphic Designer: Key=999")
 		const users = [
 			{ gid: "1", name: "Ami Amika" },
 			{ gid: "2", name: "Bew", email: "bew@x.com" },
 			{ gid: "3", name: "Joy A" },
 			{ gid: "4", name: "Joy B" },
+			{ gid: "5", name: "nam@gmail.com", email: "Nam@gmail.com" },
 		]
 		const r = matchMembers(team, users)
-		expect(r.matched.map((m) => [m.label, m.gid])).toEqual([["Ami", "1"], ["Bew", "2"], ["Key", "999"]])
+		expect(r.matched.map((m) => [m.label, m.gid])).toEqual([["Ami", "1"], ["Bew", "2"], ["Nam", "5"], ["Key", "999"]])
 		expect(r.unmatched).toEqual(["Jaipum"])
 		expect(r.ambiguous[0]?.label).toBe("Joy")
 	})

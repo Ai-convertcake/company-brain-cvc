@@ -70,15 +70,20 @@ export function parseTeam(config: string): Member[] {
 	})
 }
 
-/** Exact name, then email local part, then a unique "first name" match. Anything else needs a "=gid" pin. */
+/** A "=gid" or "=email" pin wins; otherwise exact name, then email local part, then a unique first name. */
 export function matchMembers(members: Member[], users: AsanaUser[]) {
 	const matched: Array<Member & { gid: string; asanaName: string }> = []
 	const unmatched: string[] = []
 	const ambiguous: Array<{ label: string; candidates: string[] }> = []
 	for (const m of members) {
-		const byGid = m.gid ? users.find((u) => u.gid === m.gid) : undefined
+		if (m.gid?.includes("@")) {
+			const u = users.find((x) => x.email?.toLowerCase() === m.gid?.toLowerCase())
+			if (u) matched.push({ ...m, gid: u.gid, asanaName: u.name })
+			else unmatched.push(m.label)
+			continue
+		}
 		if (m.gid) {
-			matched.push({ ...m, gid: m.gid, asanaName: byGid?.name ?? m.label })
+			matched.push({ ...m, gid: m.gid, asanaName: users.find((u) => u.gid === m.gid)?.name ?? m.label })
 			continue
 		}
 		const l = m.label.toLowerCase()
