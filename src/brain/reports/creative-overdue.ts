@@ -11,7 +11,7 @@ export type AsanaTask = {
 }
 export type AsanaUser = { gid: string; name: string; email?: string }
 export type Member = { label: string; team: string; gid?: string }
-export type MemberTask = AsanaTask & { person: string }
+export type MemberTask = AsanaTask & { person: string; team?: string }
 
 const BKK_MS = 7 * 3600 * 1000
 
@@ -116,31 +116,99 @@ export function skipByTitle<T extends AsanaTask>(tasks: T[], phrases: string | u
 	const list = (phrases ?? "").split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
 	return list.length ? tasks.filter((t) => !list.some((p) => t.name.toLowerCase().includes(p))) : tasks
 }
-const fmtDay = (day: string) =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-const line = (t: MemberTask) => `• ${esc(t.person)} - <${t.permalink_url}|${esc(cleanTitle(t.name))}> (due ${fmtDay(t.due_on ?? "")})`
-const pctText = (pct: number | null) => (pct === null ? "`–`" : `\`${pct}%\``)
+const fmtDay = (day: string, year = true) =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+		day: "numeric",
+		month: "short",
+		...(year ? { year: "numeric" } : {}),
+		timeZone: "UTC",
+	})
+const range = (from: string, to: string) => (from === to ? fmtDay(to) : `${fmtDay(from, false)} – ${fmtDay(to)}`)
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
 
-export function dailyText(tasks: MemberTask[], today: string): string {
+type Block = Record<string, unknown>
+const mrkdwn = (text: string) => ({ type: "mrkdwn", text })
+const section = (text: string): Block => ({ type: "section", text: mrkdwn(text) })
+const context = (text: string): Block => ({ type: "context", elements: [mrkdwn(text)] })
+const FOOTER = context("Late = not completed by the end of its due date, Bangkok time · Source: Asana")
+
+/** One section per person, most tasks first; long lists split to stay under Slack's 3,000-character limit. */
+function personSections(tasks: MemberTask[], detail: (t: MemberTask) => string, maxBlocks: number): Block[] {
+	const byPerson = new Map<string, MemberTask[]>()
+	for (const t of tasks) byPerson.set(t.person, [...(byPerson.get(t.person) ?? []), t])
+	const people = [...byPerson.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+	const blocks: Block[] = []
+	for (const [person, list] of people) {
+		const head = `*${esc(person)}*${list[0]?.team ? `  ·  ${esc(list[0].team)}` : ""}  ·  ${list.length} task${list.length === 1 ? "" : "s"}`
+		let chunk = head
+		for (const t of list.sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""))) {
+			const row = `\n• <${t.permalink_url}|${esc(cleanTitle(t.name))}>  —  ${detail(t)}`
+			if (chunk.length + row.length > 2900) {
+				blocks.push(section(chunk))
+				chunk = ""
+			}
+			chunk += row
+		}
+		blocks.push(section(chunk.trimStart()))
+	}
+	if (blocks.length <= maxBlocks) return blocks
+	return [...blocks.slice(0, maxBlocks - 1), context(`…and ${blocks.length - maxBlocks + 1} more sections. Open Asana for the full list.`)]
+}
+
+const rate = (pct: number | null) => (pct === null ? "–" : `${pct}%`)
+
+export function dailyReport(tasks: MemberTask[], today: string) {
 	const { yesterday, dailyFrom } = windows(today)
 	const s = windowStats(tasks, dailyFrom, yesterday)
 	const open = backlog(tasks, yesterday)
-	const when = dailyFrom === yesterday ? fmtDay(yesterday) : `${fmtDay(dailyFrom).replace(/ \d{4}$/, "")} - ${fmtDay(yesterday)}`
-	return [
-		`*Creative Team - Yesterday Task Overdue ${pctText(s.pct)}*`,
-		s.due ? `${when}: ${s.late.length} of ${s.due} tasks due were not done on time` : `${when}: no tasks were due`,
-		`Still overdue: ${open.length}`,
-		...open.map(line),
-	].join("\n")
+	const people = new Set(open.map((t) => t.person)).size
+	const blocks: Block[] = [
+		{ type: "header", text: { type: "plain_text", text: `Creative Team · Daily Overdue ${rate(s.pct)}` } },
+		context(`Tasks due ${range(dailyFrom, yesterday)}  ·  report for ${fmtDay(today)}`),
+		{
+			type: "section",
+			fields: [
+				mrkdwn(`*Overdue rate*\n${s.pct === null ? "No tasks due" : `\`${s.pct}%\``}`),
+				mrkdwn(`*Late / due*\n${s.late.length} / ${s.due}`),
+				mrkdwn(`*Still overdue (all dates)*\n${open.length} task${open.length === 1 ? "" : "s"}`),
+				mrkdwn(`*People with overdue tasks*\n${people}`),
+			],
+		},
+		{ type: "divider" },
+		...(open.length
+			? personSections(open, (t) => `due ${fmtDay(t.due_on ?? "", false)} · ${daysBetween(t.due_on ?? today, today)}d overdue`, 40)
+			: [section(":white_check_mark: No overdue tasks.")]),
+		FOOTER,
+	]
+	return { text: `Creative Team - Yesterday Task Overdue ${rate(s.pct)}`, blocks }
 }
 
-export function weeklyText(tasks: MemberTask[], today: string): string {
+export function weeklyReport(tasks: MemberTask[], today: string) {
 	const { weekFrom, weekTo } = windows(today)
 	const s = windowStats(tasks, weekFrom, weekTo)
-	const range = `${fmtDay(weekFrom).replace(/ \d{4}$/, "")} - ${fmtDay(weekTo)}`
-	return [
-		`*Creative Team - Weekly Task Overdue ${pctText(s.pct)}*`,
-		s.due ? `${range}: ${s.late.length} of ${s.due} tasks due were not done on time` : `${range}: no tasks were due`,
-		...s.late.sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? "")).map(line),
-	].join("\n")
+	const stillOpen = s.late.filter((t) => !t.completed).length
+	const blocks: Block[] = [
+		{ type: "header", text: { type: "plain_text", text: `Creative Team · Weekly Overdue ${rate(s.pct)}` } },
+		context(`Tasks due ${range(weekFrom, weekTo)}`),
+		{
+			type: "section",
+			fields: [
+				mrkdwn(`*Overdue rate*\n${s.pct === null ? "No tasks due" : `\`${s.pct}%\``}`),
+				mrkdwn(`*Late / due*\n${s.late.length} / ${s.due}`),
+				mrkdwn(`*Done late*\n${s.late.length - stillOpen}`),
+				mrkdwn(`*Still open*\n${stillOpen}`),
+			],
+		},
+		{ type: "divider" },
+		...(s.late.length
+			? personSections(
+					s.late,
+					(t) =>
+						`due ${fmtDay(t.due_on ?? "", false)} · ${t.completed && t.completed_at ? `done ${fmtDay(bkkDate(t.completed_at), false)}` : "still open"}`,
+					40,
+				)
+			: [section(":white_check_mark: Every task due this week was done on time.")]),
+		FOOTER,
+	]
+	return { text: `Creative Team - Weekly Task Overdue ${rate(s.pct)}`, blocks }
 }

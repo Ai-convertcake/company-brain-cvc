@@ -6,12 +6,12 @@ import {
 	type AsanaUser,
 	bkkDate,
 	addDays,
-	dailyText,
+	dailyReport,
 	matchMembers,
 	type MemberTask,
 	parseTeam,
 	skipByTitle,
-	weeklyText,
+	weeklyReport,
 	windows,
 } from "./creative-overdue"
 
@@ -52,12 +52,12 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 			env.ASANA_TOKEN,
 			`/tasks?assignee=${m.gid}&workspace=${ws}&completed_since=${since}&opt_fields=name,due_on,completed,completed_at,permalink_url`,
 		)
-		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label })
+		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label, team: m.team })
 	}
 	const all = skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES)
 	return {
-		daily: dailyText(all, today),
-		weekly: weeklyText(all, today),
+		daily: dailyReport(all, today),
+		weekly: weeklyReport(all, today),
 		team,
 		taskCount: all.length,
 	}
@@ -88,7 +88,8 @@ export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: 
 	const slack = await loadOrgSlackContext(agent)
 	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
 	const report = await buildCreativeReport(env, bkkDate(new Date()))
-	const post = (text: string) => postSlackMessageRaw(slack.botToken, env.CREATIVE_REPORT_CHANNEL ?? "", text)
+	const post = (r: { text: string; blocks: unknown[] }) =>
+		postSlackMessageRaw(slack.botToken, env.CREATIVE_REPORT_CHANNEL ?? "", r.text, undefined, r.blocks)
 	const daily = await post(report.daily)
 	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
 	const weekly = opts.weekly ? await post(report.weekly) : undefined

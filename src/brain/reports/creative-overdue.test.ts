@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { backlog, cleanTitle, isLate, matchMembers, parseTeam, skipByTitle, windowStats, windows } from "./creative-overdue"
+import { backlog, cleanTitle, dailyReport, isLate, matchMembers, parseTeam, skipByTitle, windowStats, windows } from "./creative-overdue"
 
 const t = (due_on: string | null, completed_at: string | null) => ({
 	gid: Math.random().toString(),
@@ -37,6 +37,13 @@ describe("creative overdue", () => {
 		const tasks = [{ ...t("2026-05-01", null), name: "🗓: Public Holiday" }, t("2026-05-01", null)]
 		expect(skipByTitle(tasks, "public holiday, ").length).toBe(1)
 		expect(skipByTitle(tasks, undefined).length).toBe(2)
+	})
+	it("daily blocks stay inside Slack limits", () => {
+		const many = Array.from({ length: 300 }, (_, i) => ({ ...t("2026-11-01", null), name: "x".repeat(80), person: `P${i % 60}`, team: "GD" }))
+		const r = dailyReport(many, "2026-11-24")
+		expect(r.blocks.length).toBeLessThanOrEqual(50)
+		for (const b of r.blocks as Array<{ text?: { text: string } }>) expect((b.text?.text ?? "").length).toBeLessThanOrEqual(3000)
+		expect(r.text).toContain("Yesterday Task Overdue")
 	})
 	it("matches team names to Asana users", () => {
 		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy, Nam=nam@gmail.com; Graphic Designer: Key=999")
