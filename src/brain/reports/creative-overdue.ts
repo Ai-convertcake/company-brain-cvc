@@ -31,7 +31,9 @@ export function windows(today: string) {
 	const yesterday = addDays(today, -1)
 	const dow = new Date(`${today}T00:00:00Z`).getUTCDay() // 0 = Sunday
 	const thisMonday = addDays(today, -((dow + 6) % 7))
-	return { yesterday, weekFrom: addDays(thisMonday, -7), weekTo: addDays(thisMonday, -1), isMonday: dow === 1 }
+	// Monday's daily covers Friday to Sunday, so weekend-free tasks still give a rate.
+	const dailyFrom = dow === 1 ? addDays(today, -3) : yesterday
+	return { yesterday, dailyFrom, weekFrom: addDays(thisMonday, -7), weekTo: addDays(thisMonday, -1), isMonday: dow === 1 }
 }
 
 export function isLate(task: AsanaTask): boolean {
@@ -120,14 +122,13 @@ const line = (t: MemberTask) => `• ${esc(t.person)} - <${t.permalink_url}|${es
 const pctText = (pct: number | null) => (pct === null ? "`–`" : `\`${pct}%\``)
 
 export function dailyText(tasks: MemberTask[], today: string): string {
-	const { yesterday } = windows(today)
-	const s = windowStats(tasks, yesterday, yesterday)
+	const { yesterday, dailyFrom } = windows(today)
+	const s = windowStats(tasks, dailyFrom, yesterday)
 	const open = backlog(tasks, yesterday)
+	const when = dailyFrom === yesterday ? fmtDay(yesterday) : `${fmtDay(dailyFrom).replace(/ \d{4}$/, "")} - ${fmtDay(yesterday)}`
 	return [
 		`*Creative Team - Yesterday Task Overdue ${pctText(s.pct)}*`,
-		s.due
-			? `${fmtDay(yesterday)}: ${s.late.length} of ${s.due} tasks due were not done on time`
-			: `${fmtDay(yesterday)}: no tasks were due`,
+		s.due ? `${when}: ${s.late.length} of ${s.due} tasks due were not done on time` : `${when}: no tasks were due`,
 		`Still overdue: ${open.length}`,
 		...open.map(line),
 	].join("\n")

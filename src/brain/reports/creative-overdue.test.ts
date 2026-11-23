@@ -27,7 +27,8 @@ describe("creative overdue", () => {
 		expect(b.map((x) => x.due_on)).toEqual(["2026-11-01", "2026-11-20"])
 	})
 	it("windows: yesterday and last Monday–Sunday", () => {
-		expect(windows("2026-11-23")).toEqual({ yesterday: "2026-11-22", weekFrom: "2026-11-16", weekTo: "2026-11-22", isMonday: true })
+		expect(windows("2026-11-23")).toEqual({ yesterday: "2026-11-22", dailyFrom: "2026-11-20", weekFrom: "2026-11-16", weekTo: "2026-11-22", isMonday: true })
+		expect(windows("2026-11-24").dailyFrom).toBe("2026-11-23")
 		expect(windows("2026-11-26").weekFrom).toBe("2026-11-16")
 	})
 	it("cleans titles and skips listed phrases", () => {
