@@ -215,3 +215,12 @@ export function safeStringify(value: unknown): string {
 		return "[unserializable]"
 	}
 }
+
+/** True when the model provider refused the call because of our account (no credit, bad key, no access), not the question. */
+export function isProviderAccountError(error: unknown): boolean {
+	if (!isRecord(error)) return false
+	const status = error.statusCode
+	if (status === 401 || status === 402 || status === 403) return true
+	const message = typeof error.message === "string" ? error.message : ""
+	return /credit balance|billing|insufficient.?(credit|quota|funds)|invalid.?api.?key/i.test(message)
+}

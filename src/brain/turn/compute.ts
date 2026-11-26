@@ -103,6 +103,7 @@ import {
 	safeStringify,
 	throwIfAborted,
 	turnFailureCode,
+	isProviderAccountError,
 	turnFailureTerminal,
 } from "./util"
 
@@ -111,6 +112,9 @@ const PROMPT_CONTEXT_BUDGET_MS = 6000
 
 export const EMPTY_REPLY =
 	"Sorry — I couldn't put together an answer for that one. Mind rephrasing or trying again in a moment?"
+
+export const PROVIDER_DOWN_REPLY =
+	"Sorry, I can't answer right now: the AI service I run on is unavailable (an account issue on our side, not your question). Please try again later."
 
 type TurnFailurePhase =
 	| "tool_assembly"
@@ -223,6 +227,7 @@ export async function computeTurn(
 	})
 	let totalInputTokens = 0
 	let totalOutputTokens = 0
+	let providerAccountError = false
 	let lastProviderOutputChoices: unknown[] = []
 	let failurePhase: TurnFailurePhase = "tool_assembly"
 	const finishFailedTurn = (error: unknown): void => {
@@ -659,6 +664,7 @@ export async function computeTurn(
 							})) ?? []
 				},
 				onError: ({ error }) => {
+					if (isProviderAccountError(error)) providerAccountError = true
 					console.warn(
 						`[company-brain][${traceId}] streamText ${attempt} error:`,
 						error,
@@ -973,7 +979,12 @@ export async function computeTurn(
 			memory = null
 			connect = null
 		}
-		if (!reply.trim()) {
+		// A half-finished step ("I'll read the headers first") is not an answer when the provider account is broken.
+		if (providerAccountError) {
+			console.error(`[company-brain][${traceId}] model provider account error: check credit and API key`)
+			telemetry.recordCannedAnswer()
+			reply = PROVIDER_DOWN_REPLY
+		} else if (!reply.trim()) {
 			telemetry.recordCannedAnswer()
 			reply = EMPTY_REPLY
 		}
