@@ -66,6 +66,8 @@ export function evaluateChimeBudget(args: {
 	lastChannelActivityAt?: number
 	/** Urgent findings pay only the absolute speech ceiling after silent work. */
 	urgentInvestigationFinding?: boolean
+	/** The asker is the person the last normal reply answered: a conversation, not an interruption. */
+	sameAskerFollowUp?: boolean
 }): ChimeBudgetDecision {
 	const currentBucket = Math.floor(args.nowMs / HOUR_MS)
 	const state =
@@ -124,6 +126,7 @@ export function evaluateChimeBudget(args: {
 
 	if (args.priority === "normal") {
 		if (
+			!args.sameAskerFollowUp &&
 			state.lastNormalReplyAt > 0 &&
 			args.nowMs - state.lastNormalReplyAt < CHIME_NORMAL_MIN_INTERVAL_MS
 		) {
@@ -187,6 +190,9 @@ export function ensureChimeBudgetTables(agent: CompanyBrainAgent): void {
 			last_normal_reply_at INTEGER NOT NULL DEFAULT 0
 		)
 	`
+	const cols = agent.sql<{ name: string }>`PRAGMA table_info(brain_chime_budget)`
+	if (!cols.some((c) => c.name === "last_normal_user"))
+		agent.sql`ALTER TABLE brain_chime_budget ADD COLUMN last_normal_user TEXT`
 	agent.sql`
 		CREATE TABLE IF NOT EXISTS brain_passive_investigation (
 			trace_id TEXT PRIMARY KEY,
@@ -236,16 +242,21 @@ export function reserveChimeAnswer(
 		nowMs?: number
 		lastChannelActivityAt?: number
 		urgentInvestigationFinding?: boolean
+		askerUserId?: string
 	},
 ): ChimeBudgetDecision {
 	ensureChimeBudgetTables(agent)
 	const nowMs = args.nowMs ?? Date.now()
+	const lastUser = agent.sql<{ last_normal_user: string | null }>`
+		SELECT last_normal_user FROM brain_chime_budget WHERE channel_id = ${args.channelId}
+	`[0]?.last_normal_user
 	const result = evaluateChimeBudget({
 		state: readBudgetState(agent, args.channelId, nowMs),
 		priority: args.priority,
 		nowMs,
 		lastChannelActivityAt: args.lastChannelActivityAt,
 		urgentInvestigationFinding: args.urgentInvestigationFinding,
+		sameAskerFollowUp: Boolean(args.askerUserId) && args.askerUserId === lastUser,
 	})
 	if (!result.allowed) return result
 	const next = result.next
@@ -267,6 +278,8 @@ export function reserveChimeAnswer(
 			last_reply_at = excluded.last_reply_at,
 			last_normal_reply_at = excluded.last_normal_reply_at
 	`
+	if (args.priority === "normal" && args.askerUserId)
+		agent.sql`UPDATE brain_chime_budget SET last_normal_user = ${args.askerUserId} WHERE channel_id = ${args.channelId}`
 	return result
 }
 

@@ -424,6 +424,7 @@ async function runSlackChimeInForWorkspace(
 			channelId: identity.channel,
 			priority: triage.priority,
 			lastChannelActivityAt: getPreviousHumanChannelActivityAt(agent, identity),
+			askerUserId: ev.user,
 		})
 		if (!budget.allowed) {
 			const fallbackUsed = canUseAnswerFallback(
