@@ -58,6 +58,8 @@ interface Env {
 	CONTAINER_SANDBOX?: string
 	/** Comma-separated private Slack channel IDs that may use org-shared MCP tools. */
 	SHARED_MCP_CHANNELS?: string
+	/** Bearer secret authenticating Mac Mini Lurker -> /brain/proactive/trigger calls. */
+	PROACTIVE_TRIGGER_SECRET?: string
 	/** The built app UI (web/), served for every path the worker doesn't own. */
 	ASSETS: Fetcher
 }
