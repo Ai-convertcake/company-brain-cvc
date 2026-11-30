@@ -74,6 +74,8 @@ interface Env {
 	READ_ONLY_MCP_SERVERS?: string
 	/** Shared key for POST /eval/turn; the route is off when unset. */
 	EVAL_KEY?: string
+	/** Bearer secret authenticating Mac Mini Lurker -> /brain/proactive/trigger calls. */
+	PROACTIVE_TRIGGER_SECRET?: string
 	/** The built app UI (web/), served for every path the worker doesn't own. */
 	ASSETS: Fetcher
 }

@@ -720,6 +720,13 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		return (await this.loadImpl()).runAutomationNow(this, id, userId, isAdmin)
 	}
 
+	// Run a proactive senior-analyst sweep triggered by the Mac Mini Lurker / data plane.
+	async runProactiveSweep(
+		input: import("../tools/proactive").ProactiveTriggerInput,
+	) {
+		return (await this.loadImpl()).runProactiveSweep(this, input)
+	}
+
 	async listSkills(userId: string, isAdmin: boolean) {
 		return (await this.loadImpl()).listSkills(this, { userId, isAdmin })
 	}

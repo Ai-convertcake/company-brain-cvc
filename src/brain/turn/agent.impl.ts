@@ -84,6 +84,7 @@ export {
 	runAutomationNow,
 	updateAutomation,
 } from "../tools/automations"
+export { runProactiveSweep } from "../tools/proactive"
 export {
 	createSkillWithSideEffects,
 	deleteSkillWithSideEffects,

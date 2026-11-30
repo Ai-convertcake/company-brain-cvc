@@ -7,6 +7,7 @@ import { brainMemoriesRoutes } from "./memories"
 import { brainMcpConnectionsRoutes } from "./mcp-connections"
 import { brainModelsRoutes } from "./models"
 import { brainOverviewRoutes } from "./overview"
+import { brainProactiveRoutes } from "./proactive"
 import { brainResearchRoutes } from "./research"
 import { brainSettingsRoutes } from "./settings"
 import { brainSkillsRoutes } from "./skills"
@@ -20,6 +21,7 @@ export const brainRoutes = new Hono<AppContext>()
 	.route("/mcp-connections", brainMcpConnectionsRoutes)
 	.route("/company-summary", brainCompanySummaryRoutes)
 	.route("/automations", brainAutomationsRoutes)
+	.route("/proactive", brainProactiveRoutes)
 	.route("/skills", brainSkillsRoutes)
 	.route("/research", brainResearchRoutes)
 	.route("/models", brainModelsRoutes)
