@@ -74,7 +74,7 @@ app.post("/eval/creative-overdue", async (c) => {
 	const enc = new TextEncoder()
 	if (!key || given.length !== key.length || !crypto.subtle.timingSafeEqual(enc.encode(given), enc.encode(key)))
 		return c.json({ ok: false, error: "unauthorized" }, 401)
-	type Body = { today?: string; post?: boolean; weekly?: boolean; weeklyOnly?: boolean; orgId?: string; check?: string[]; sheet?: boolean }
+	type Body = { today?: string; post?: boolean; weekly?: boolean; weeklyOnly?: boolean; channel?: string; orgId?: string; check?: string[]; sheet?: boolean }
 	const body = await c.req.json<Body>().catch(() => ({}) as Body)
 	const today = body.today ?? bkkDate(new Date())
 	try {
@@ -88,7 +88,7 @@ app.post("/eval/creative-overdue", async (c) => {
 		if (body.post) {
 			if (!body.orgId) return c.json({ ok: false, error: "orgId is required to post" }, 400)
 			const agent = await getAgentByName(c.env.COMPANY_BRAIN_AGENT, body.orgId)
-			return c.json(await agent.postCreativeOverdueReport({ weekly: body.weekly === true || body.weeklyOnly === true, weeklyOnly: body.weeklyOnly === true }))
+			return c.json(await agent.postCreativeOverdueReport({ weekly: body.weekly === true || body.weeklyOnly === true, weeklyOnly: body.weeklyOnly === true, channel: body.channel }))
 		}
 		return c.json({ ok: true, today, ...(await buildCreativeReport(c.env, today)) })
 	} catch (err) {

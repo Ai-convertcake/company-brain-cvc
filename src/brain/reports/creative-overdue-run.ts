@@ -1,4 +1,4 @@
-import { postSlackMessageRaw } from "../slack/client"
+import { lookupSlackUserByEmail, postSlackMessageRaw } from "../slack/client"
 import { sheetValues } from "./google-sheets"
 import { loadOrgSlackContext } from "../slack/org-context"
 import { brainAgent, type CompanyBrainAgent } from "../turn/agent"
@@ -41,7 +41,8 @@ async function asanaList<T>(token: string, path: string): Promise<T[]> {
 	return out
 }
 
-export async function buildCreativeReport(env: ReportEnv, today: string) {
+/** With a Slack bot token, people are matched to Slack by their Asana email so the weekly report can tag them. */
+export async function buildCreativeReport(env: ReportEnv, today: string, slackToken?: string) {
 	if (!env.ASANA_TOKEN || !env.ASANA_WORKSPACE_GID || !env.CREATIVE_TEAM) throw new Error("creative report not configured")
 	const ws = env.ASANA_WORKSPACE_GID
 	const users = await asanaList<AsanaUser>(env.ASANA_TOKEN, `/users?workspace=${ws}&opt_fields=name,email`)
@@ -53,11 +54,12 @@ export async function buildCreativeReport(env: ReportEnv, today: string) {
 	for (const m of team.matched) {
 		if (seen.has(m.gid)) continue
 		seen.add(m.gid)
+		const slackId = slackToken && m.email ? await lookupSlackUserByEmail(slackToken, m.email) : undefined
 		const list = await asanaList<AsanaTask>(
 			env.ASANA_TOKEN,
 			`/tasks?assignee=${m.gid}&workspace=${ws}&completed_since=${since}&opt_fields=name,due_on,completed,completed_at,permalink_url,projects.name`,
 		)
-		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label, team: m.team })
+		for (const t of list) if (!tasks.has(t.gid)) tasks.set(t.gid, { ...t, person: m.label, team: m.team, slackId })
 	}
 	const all = onlyProjects(skipByTitle([...tasks.values()], env.CREATIVE_REPORT_SKIP_TITLES), env.CREATIVE_REPORT_PROJECTS)
 	return {
@@ -105,15 +107,15 @@ export async function runCreativeOverdueReport(agent: CompanyBrainAgent): Promis
 
 /** Posts to CREATIVE_REPORT_CHANNEL now. Used by the schedule and by /eval/creative-overdue for a test post. */
 /** weeklyOnly re-sends just the weekly report: no daily post, no sheet sync. */
-export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: { weekly: boolean; weeklyOnly?: boolean }) {
+export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: { weekly: boolean; weeklyOnly?: boolean; channel?: string }) {
 	const env = brainAgent(agent).env
 	const slack = await loadOrgSlackContext(agent)
 	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
 	const today = bkkDate(new Date())
-	const report = await buildCreativeReport(env, today)
+	const report = await buildCreativeReport(env, today, slack.botToken)
 	const post = (r: { text: string; blocks: unknown[] }, channel: string) =>
 		postSlackMessageRaw(slack.botToken, channel, r.text, undefined, r.blocks)
-	if (opts.weeklyOnly) return post(report.weekly, env.CREATIVE_WEEKLY_CHANNEL || env.CREATIVE_REPORT_CHANNEL)
+	if (opts.weeklyOnly) return post(report.weekly, opts.channel || env.CREATIVE_WEEKLY_CHANNEL || env.CREATIVE_REPORT_CHANNEL)
 	const daily = await post(report.daily, env.CREATIVE_REPORT_CHANNEL)
 	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
 	const weekly = opts.weekly

@@ -12,7 +12,7 @@ export type AsanaTask = {
 }
 export type AsanaUser = { gid: string; name: string; email?: string }
 export type Member = { label: string; team: string; gid?: string }
-export type MemberTask = AsanaTask & { person: string; team?: string }
+export type MemberTask = AsanaTask & { person: string; team?: string; slackId?: string }
 
 const BKK_MS = 7 * 3600 * 1000
 
@@ -75,18 +75,19 @@ export function parseTeam(config: string): Member[] {
 
 /** A "=gid" or "=email" pin wins; otherwise exact name, then email local part, then a unique first name. */
 export function matchMembers(members: Member[], users: AsanaUser[]) {
-	const matched: Array<Member & { gid: string; asanaName: string }> = []
+	const matched: Array<Member & { gid: string; asanaName: string; email?: string }> = []
 	const unmatched: string[] = []
 	const ambiguous: Array<{ label: string; candidates: string[] }> = []
 	for (const m of members) {
 		if (m.gid?.includes("@")) {
 			const u = users.find((x) => x.email?.toLowerCase() === m.gid?.toLowerCase())
-			if (u) matched.push({ ...m, gid: u.gid, asanaName: u.name })
+			if (u) matched.push({ ...m, gid: u.gid, asanaName: u.name, email: u.email })
 			else unmatched.push(m.label)
 			continue
 		}
 		if (m.gid) {
-			matched.push({ ...m, gid: m.gid, asanaName: users.find((u) => u.gid === m.gid)?.name ?? m.label })
+			const u = users.find((x) => x.gid === m.gid)
+			matched.push({ ...m, gid: m.gid, asanaName: u?.name ?? m.label, email: u?.email })
 			continue
 		}
 		const l = m.label.toLowerCase()
@@ -94,7 +95,7 @@ export function matchMembers(members: Member[], users: AsanaUser[]) {
 		const email = users.filter((u) => u.email?.toLowerCase().split("@")[0] === l)
 		const first = users.filter((u) => u.name.toLowerCase().split(/\s+/)[0] === l)
 		const hit = [exact, email, first].find((list) => list.length > 0) ?? []
-		if (hit.length === 1 && hit[0]) matched.push({ ...m, gid: hit[0].gid, asanaName: hit[0].name })
+		if (hit.length === 1 && hit[0]) matched.push({ ...m, gid: hit[0].gid, asanaName: hit[0].name, email: hit[0].email })
 		else if (hit.length > 1) ambiguous.push({ label: m.label, candidates: hit.map((u) => `${u.name} (${u.gid})`) })
 		else unmatched.push(m.label)
 	}
@@ -140,13 +141,15 @@ const context = (text: string): Block => ({ type: "context", elements: [mrkdwn(t
 const FOOTER = context("Late = not completed by the end of its due date, Bangkok time · Source: Asana")
 
 /** One section per person, most tasks first; long lists split to stay under Slack's 3,000-character limit. */
-function personSections(tasks: MemberTask[], detail: (t: MemberTask) => string, maxBlocks: number): Block[] {
+/** tag: mention the person in Slack when their Slack id is known; otherwise their name in bold. */
+function personSections(tasks: MemberTask[], detail: (t: MemberTask) => string, maxBlocks: number, tag = false): Block[] {
 	const byPerson = new Map<string, MemberTask[]>()
 	for (const t of tasks) byPerson.set(t.person, [...(byPerson.get(t.person) ?? []), t])
 	const people = [...byPerson.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
 	const blocks: Block[] = []
 	for (const [person, list] of people) {
-		const head = `*${esc(person)}*${list[0]?.team ? `  ·  ${esc(list[0].team)}` : ""}  ·  ${list.length} task${list.length === 1 ? "" : "s"}`
+		const who = tag && list[0]?.slackId ? `<@${list[0].slackId}>` : `*${esc(person)}*`
+		const head = `${who}${list[0]?.team ? `  ·  ${esc(list[0].team)}` : ""}  ·  ${list.length} task${list.length === 1 ? "" : "s"}`
 		let chunk = head
 		for (const t of list.sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""))) {
 			const row = `\n• <${t.permalink_url}|${esc(cleanTitle(t.name))}>  —  ${detail(t)}`
@@ -213,6 +216,7 @@ export function weeklyReport(tasks: MemberTask[], today: string) {
 					(t) =>
 						`due ${fmtDay(t.due_on ?? "", false)} · ${t.completed && t.completed_at ? `done ${fmtDay(bkkDate(t.completed_at), false)}` : "still open"}`,
 					40,
+					true,
 				)
 			: [section(":white_check_mark: Every task due this week was done on time.")]),
 		FOOTER,
