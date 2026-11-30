@@ -15,8 +15,9 @@ export const PROACTIVE_SENIOR_ANALYST_SKILL = {
 - Suppress already-explained/intentional pauses unless an open commitment or billing error still needs action.
 - If a scheduled prompt contains unresolved placeholder text (such as "[วาง SQL ...]") instead of real criteria, NEVER invent criteria or report "all clear" — explicitly state that the check did not run and what needs to be fixed.
 
-3. Senior-Analyst Output Format (Concise, Actionable, Thai by Default)
-For each client that genuinely needs attention, include:
+3. Senior-Analyst Output Format (Mobile-First, Thai by Default)
+- Use \`post_card\` (with a concise table and/or bar/line chart) whenever comparing multiple clients, KPI gaps, or trends, and keep the Slack text underneath to the verdict, root cause, and \`→ Owner: action\`.
+- For each client that genuinely needs attention, include:
 - Severity badge (:red_circle: Critical / :large_orange_circle: High / :large_yellow_circle: Watch) + Client Name + PM & AO handles.
 - What changed: exact raw numbers, campaign/ad-set names, and comparison window (never blend incompatible metrics like Google conversions with Meta leads).
 - Root cause: cross-checked across Ads + LINE Lurker + Meetings (separate confirmed facts from hypotheses).
