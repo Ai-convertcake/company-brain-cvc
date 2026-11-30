@@ -67,6 +67,19 @@ app.post("/eval/turn", async (c) => {
 	return c.json(await agent.runEvalTurn(body))
 })
 
+// The bot's Slack answers from the last `days` with the question each answered. Read-only.
+app.post("/eval/qa-export", async (c) => {
+	const key = c.env.EVAL_KEY ?? ""
+	const given = c.req.header("x-eval-key") ?? ""
+	const enc = new TextEncoder()
+	if (!key || given.length !== key.length || !crypto.subtle.timingSafeEqual(enc.encode(given), enc.encode(key)))
+		return c.json({ ok: false, error: "unauthorized" }, 401)
+	const body = await c.req.json<{ orgId?: string; days?: number }>().catch(() => ({}) as { orgId?: string; days?: number })
+	if (!body.orgId) return c.json({ ok: false, error: "orgId is required" }, 400)
+	const agent = await getAgentByName(c.env.COMPANY_BRAIN_AGENT, body.orgId)
+	return c.json(await agent.exportBotQa(body.days ?? 30))
+})
+
 // Preview of the Creative overdue report; posts nothing.
 app.post("/eval/creative-overdue", async (c) => {
 	const key = c.env.EVAL_KEY ?? ""

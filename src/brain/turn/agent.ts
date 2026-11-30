@@ -645,6 +645,10 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 	}
 
 	// Eval set: one question run like a Slack mention, posting nothing.
+	async exportBotQa(days: number) {
+		return (await this.loadImpl()).exportBotQa(this, days)
+	}
+
 	async runEvalTurn(input: EvalTurnInput) {
 		return (await this.loadImpl()).runEvalTurn(this, input)
 	}

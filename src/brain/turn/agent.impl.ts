@@ -92,6 +92,7 @@ export {
 export { listSkills }
 export { runAdminChat } from "../admin/chat"
 export { runEvalTurn } from "../admin/eval-turn"
+export { exportBotQa } from "../admin/qa-export"
 export { postCreativeOverdueReport, runCreativeOverdueReport } from "../reports/creative-overdue-run"
 export { listBrainSurfaces } from "../admin/surfaces"
 export { readDraftOutcome } from "../auto-research/outcome"
