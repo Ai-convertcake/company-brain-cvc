@@ -186,7 +186,7 @@ export function dailyReport(tasks: MemberTask[], today: string) {
 		},
 		{ type: "divider" },
 		...(open.length
-			? personSections(open, (t) => `due ${fmtDay(t.due_on ?? "", false)} · ${daysBetween(t.due_on ?? today, today)}d overdue`, 40)
+			? personSections(open, (t) => `due ${fmtDay(t.due_on ?? "", false)} · ${daysBetween(t.due_on ?? today, today)}d overdue`, 40, true)
 			: [section(":white_check_mark: No overdue tasks.")]),
 		FOOTER,
 	]

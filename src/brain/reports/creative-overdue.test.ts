@@ -51,12 +51,12 @@ describe("creative overdue", () => {
 		for (const b of r.blocks as Array<{ text?: { text: string } }>) expect((b.text?.text ?? "").length).toBeLessThanOrEqual(3000)
 		expect(r.text).toContain("Yesterday Task Overdue")
 	})
-	it("weekly tags people with a Slack id, daily keeps names", () => {
+	it("tags people with a Slack id, names the rest", () => {
 		const late = [{ ...t("2026-11-18", null), person: "Bew", team: "CC", slackId: "U1" }, { ...t("2026-11-18", null), person: "Nam", team: "CC" }]
 		const w = JSON.stringify(weeklyReport(late, "2026-11-23").blocks)
 		expect(w).toContain("<@U1>")
 		expect(w).toContain("*Nam*")
-		expect(JSON.stringify(dailyReport(late, "2026-11-23").blocks)).not.toContain("<@U1>")
+		expect(JSON.stringify(dailyReport(late, "2026-11-23").blocks)).toContain("<@U1>")
 	})
 	it("matches team names to Asana users", () => {
 		const team = parseTeam("Creative Content: Ami, Bew, Jaipum, Joy, Nam=nam@gmail.com; Graphic Designer: Key=999")
