@@ -104,7 +104,8 @@ export async function runCreativeOverdueReport(agent: CompanyBrainAgent): Promis
 }
 
 /** Posts to CREATIVE_REPORT_CHANNEL now. Used by the schedule and by /eval/creative-overdue for a test post. */
-export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: { weekly: boolean }) {
+/** weeklyOnly re-sends just the weekly report: no daily post, no sheet sync. */
+export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: { weekly: boolean; weeklyOnly?: boolean }) {
 	const env = brainAgent(agent).env
 	const slack = await loadOrgSlackContext(agent)
 	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
@@ -112,6 +113,7 @@ export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: 
 	const report = await buildCreativeReport(env, today)
 	const post = (r: { text: string; blocks: unknown[] }, channel: string) =>
 		postSlackMessageRaw(slack.botToken, channel, r.text, undefined, r.blocks)
+	if (opts.weeklyOnly) return post(report.weekly, env.CREATIVE_WEEKLY_CHANNEL || env.CREATIVE_REPORT_CHANNEL)
 	const daily = await post(report.daily, env.CREATIVE_REPORT_CHANNEL)
 	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
 	const weekly = opts.weekly

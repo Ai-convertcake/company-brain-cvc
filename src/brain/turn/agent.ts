@@ -575,7 +575,7 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		return (await this.loadImpl()).runCreativeOverdueReport(this)
 	}
 
-	async postCreativeOverdueReport(opts: { weekly: boolean }) {
+	async postCreativeOverdueReport(opts: { weekly: boolean; weeklyOnly?: boolean }) {
 		return (await this.loadImpl()).postCreativeOverdueReport(this, opts)
 	}
 
