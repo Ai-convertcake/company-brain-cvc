@@ -25,6 +25,7 @@ import {
 	isOurSlackBotMessage,
 	originalRequestForConnectAcceptance,
 } from "../prompt/build"
+import { isApprovedSharedMcpChannel } from "../tools/mcp/shared-access"
 import { getCatalogEntry, isMcpCatalogSlug } from "../tools/mcp/catalog"
 import { startMcpConnect } from "../tools/mcp/connect"
 import {
@@ -213,9 +214,8 @@ const THREAD_CONTEXT_PAGE_SIZE = 200
 const THREAD_CONTEXT_MAX_MESSAGES = 600
 const THREAD_CONTEXT_MAX_PAGES = 4
 const THREAD_TRIAGE_CONTEXT_LIMIT = 50
-const SLACK_ACK_REACTION = "ack"
-const SLACK_ACK_FALLBACK_REACTION = "white_check_mark"
-const SLACK_COMPLETED_REPLY_REACTION = "brain"
+const SLACK_ACK_REACTION = "brain"
+const SLACK_COMPLETED_REPLY_REACTION = "white_check_mark"
 
 function slackMemoryScopeForTurn(args: {
 	isDM: boolean
@@ -2473,26 +2473,13 @@ async function runSlackTurnInner(
 		if (!canReactToMessage) return null
 		if (ackReactionPromise) return await ackReactionPromise
 		ackReactionPromise = (async () => {
-			if (
-				await addSlackReaction(
-					botToken,
-					channel,
-					messageTs,
-					SLACK_ACK_REACTION,
-					{
-						quietErrors: ["invalid_name"],
-					},
-				)
-			) {
-				return SLACK_ACK_REACTION
-			}
 			return (await addSlackReaction(
 				botToken,
 				channel,
 				messageTs,
-				SLACK_ACK_FALLBACK_REACTION,
+				SLACK_ACK_REACTION,
 			))
-				? SLACK_ACK_FALLBACK_REACTION
+				? SLACK_ACK_REACTION
 				: null
 		})()
 		return await ackReactionPromise
@@ -2643,6 +2630,15 @@ async function runSlackTurnInner(
 				channel,
 			)
 		: undefined
+	// Private only: a public channel would show the data to everyone and save it
+	// to org-wide memory.
+	if (
+		conversationInfo?.isPrivate === true &&
+		isApprovedSharedMcpChannel(brainAgent(agent).env, channel)
+	) {
+		actor.personalConnectionsOnly = false
+		actor.allowSharedConnections = true
+	}
 	const memoryScope = slackMemoryScopeForTurn({
 		isDM,
 		channel,
