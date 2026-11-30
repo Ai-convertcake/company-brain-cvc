@@ -110,11 +110,14 @@ export async function postCreativeOverdueReport(agent: CompanyBrainAgent, opts: 
 	if (!slack || !env.CREATIVE_REPORT_CHANNEL) return { ok: false, error: "no_slack_or_channel" }
 	const today = bkkDate(new Date())
 	const report = await buildCreativeReport(env, today)
-	const post = (r: { text: string; blocks: unknown[] }) =>
-		postSlackMessageRaw(slack.botToken, env.CREATIVE_REPORT_CHANNEL ?? "", r.text, undefined, r.blocks)
-	const daily = await post(report.daily)
+	const post = (r: { text: string; blocks: unknown[] }, channel: string) =>
+		postSlackMessageRaw(slack.botToken, channel, r.text, undefined, r.blocks)
+	const daily = await post(report.daily, env.CREATIVE_REPORT_CHANNEL)
 	if (!daily.ok) console.error(`[company-brain] creative report post failed: ${daily.error}`)
-	const weekly = opts.weekly ? await post(report.weekly) : undefined
+	const weekly = opts.weekly
+		? await post(report.weekly, env.CREATIVE_WEEKLY_CHANNEL || env.CREATIVE_REPORT_CHANNEL)
+		: undefined
+	if (weekly && !weekly.ok) console.error(`[company-brain] creative weekly post failed: ${weekly.error}`)
 	// The sheet must not block the Slack post; a failure is logged and reported.
 	const sheet = await syncCreativeSheet(env, report.open, today).catch((err: unknown) => ({
 		ok: false,

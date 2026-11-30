@@ -94,6 +94,7 @@ interface Env {
 	ASANA_WORKSPACE_GID?: string
 	CREATIVE_TEAM?: string
 	CREATIVE_REPORT_CHANNEL?: string
+	CREATIVE_WEEKLY_CHANNEL?: string
 	CREATIVE_REPORT_ENABLED?: string
 	/** Comma-separated title phrases to leave out, e.g. calendar items. */
 	CREATIVE_REPORT_SKIP_TITLES?: string
