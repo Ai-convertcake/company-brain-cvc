@@ -1084,7 +1084,9 @@ export async function finalizeInterruptedSlackTurn(
 				teamId: snapshot.message.teamId,
 				botToken,
 			})(snapshot.terminalProposal.reply)
-		: "I couldn't finish this after retrying. Reply here to start fresh."
+		: snapshot.kind === "chime"
+			? "I got cut off before I could finish this. Reply here and I'll pick it back up."
+			: "I couldn't finish this after retrying. Reply here to start fresh."
 	if (snapshot.progressMessageTs) {
 		const updated = await updateSlackMessage(
 			botToken,

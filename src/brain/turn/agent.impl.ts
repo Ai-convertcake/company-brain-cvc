@@ -477,9 +477,10 @@ export async function onSlackEvent(
 export async function onSlackChimeIn(
 	agent: CompanyBrainAgent,
 	msg: SlackTurnMessage,
+	fiber?: SlackTurnFiberControl,
 ): Promise<void> {
 	try {
-		await runSlackChimeIn(agent, msg)
+		await runSlackChimeIn(agent, msg, fiber)
 	} catch (err) {
 		markFailedTriageClaim(agent, msg)
 		console.error("[company-brain] runSlackChimeIn failed:", err)

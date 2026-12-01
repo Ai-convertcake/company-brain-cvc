@@ -3,6 +3,8 @@ import type { TurnControlSnapshot } from "../slack/turn-control"
 import type { TurnTerminalProposal } from "./terminal"
 
 export const SLACK_TURN_FIBER_NAME = "company-brain-slack-turn"
+// Channel chime-ins: recovered by finalizing, never re-run (triage and passive turns must not replay).
+export const SLACK_CHIME_FIBER_NAME = "company-brain-slack-chime"
 export const MAX_SLACK_TURN_RECOVERY_ATTEMPTS = 1
 
 export type SlackTurnFiberPhase =
@@ -15,6 +17,7 @@ export type SlackTurnFiberPhase =
 
 export type SlackTurnFiberSnapshot = {
 	version: 1
+	kind?: "chime"
 	message: SlackTurnMessage
 	attempt: number
 	phase: SlackTurnFiberPhase

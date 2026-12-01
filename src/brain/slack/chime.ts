@@ -3,6 +3,7 @@ import { decryptToken } from "@/lib/crypto"
 import { orgCanRunCompanyBrain } from "@/lib/payments/company-brain-entitlement"
 import { cleanMention } from "../prompt/build"
 import { brainAgent, type CompanyBrainAgent } from "../turn/agent"
+import type { SlackTurnFiberControl } from "../turn/slack-turn-fiber"
 import { getHomeChannel } from "../turn/home-channel"
 import { resolveBrainTriageProfile } from "../turn/model-profile"
 import { formatChannelMessages, formatSlackTsHuman } from "./channel-lookup"
@@ -191,6 +192,7 @@ async function runSlackChimeInForWorkspace(
 	agent: CompanyBrainAgent,
 	msg: SlackTurnMessage,
 	ws: NonNullable<Awaited<ReturnType<typeof getWorkspaceByTeamId>>>,
+	fiber?: SlackTurnFiberControl,
 ): Promise<void> {
 	const identity = recordSlackEvent(agent, msg)
 	if (!identity) return
@@ -463,6 +465,7 @@ async function runSlackChimeInForWorkspace(
 			skipPostTurnReflect: true,
 			triageResult: "answer",
 			agentMainEffort: triage.agentMainEffort,
+			fiber,
 		})
 		recordStoredActionOutcome(agent, identity, "answer_turn_completed")
 		return
@@ -513,6 +516,7 @@ async function runSlackChimeInForWorkspace(
 export async function runSlackChimeIn(
 	agent: CompanyBrainAgent,
 	msg: SlackTurnMessage,
+	fiber?: SlackTurnFiberControl,
 ): Promise<void> {
 	const ws =
 		msg.workspace?.teamId === msg.teamId && msg.workspace.orgId === agent.name
@@ -550,5 +554,5 @@ export async function runSlackChimeIn(
 		)
 	}
 	if (channel && isChannelAwaitingRolloutIntroduction(agent, channel)) return
-	await runSlackChimeInForWorkspace(agent, msg, ws)
+	await runSlackChimeInForWorkspace(agent, msg, ws, fiber)
 }

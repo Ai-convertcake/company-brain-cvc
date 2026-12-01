@@ -48,6 +48,7 @@ import {
 	MAX_SLACK_TURN_RECOVERY_ATTEMPTS,
 	parseSlackTurnFiberSnapshot,
 	recoverableSlackTurnMessage,
+	SLACK_CHIME_FIBER_NAME,
 	SLACK_TURN_FIBER_NAME,
 	type SlackTurnFiberCheckpoint,
 	type SlackTurnFiberSnapshot,
@@ -98,23 +99,25 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 	private async startSlackTurnFiber(
 		message: SlackTurnMessage,
 		recoverySnapshot?: SlackTurnFiberSnapshot,
+		kind?: "chime",
 	): Promise<void> {
 		const attempt = recoverySnapshot ? recoverySnapshot.attempt + 1 : 0
 		const recoverableMessage = recoverableSlackTurnMessage(message)
-		const baseIdempotencyKey = slackTurnFiberIdempotencyKey(recoverableMessage)
+		const baseIdempotencyKey = `${slackTurnFiberIdempotencyKey(recoverableMessage)}${kind ? `:${kind}` : ""}`
 		const idempotencyKey =
 			attempt === 0
 				? baseIdempotencyKey
 				: `${baseIdempotencyKey}:recovery:${attempt}`
 
 		const result = await this.startFiber(
-			SLACK_TURN_FIBER_NAME,
+			kind === "chime" ? SLACK_CHIME_FIBER_NAME : SLACK_TURN_FIBER_NAME,
 			async (fiber) => {
 				await this.runSlackTurnFiber(
 					fiber,
 					attempt === 0 ? message : recoverableMessage,
 					attempt,
 					recoverySnapshot,
+					kind,
 				)
 			},
 			{
@@ -137,9 +140,11 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		message: SlackTurnMessage,
 		attempt: number,
 		recoverySnapshot?: SlackTurnFiberSnapshot,
+		kind?: "chime",
 	): Promise<void> {
 		let snapshot: SlackTurnFiberSnapshot = {
 			version: 1,
+			...(kind ? { kind } : {}),
 			message: recoverableSlackTurnMessage(message),
 			attempt,
 			phase: "accepted",
@@ -197,7 +202,8 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 			signal: fiber.signal,
 			checkpoint,
 		}
-		await impl.onSlackEvent(this, message, control)
+		if (kind === "chime") await impl.onSlackChimeIn(this, message, control)
+		else await impl.onSlackEvent(this, message, control)
 		checkpoint({ phase: "completed" })
 	}
 
@@ -219,13 +225,27 @@ export class CompanyBrainAgent extends Agent<Env, CompanyBrainState> {
 		return this.startSlackTurnFiber(msg)
 	}
 
+	// A fiber, not the caller's waitUntil: the Worker cancels that 30s after the
+	// Slack ack, which orphaned long chime turns (no reply, no "paused" message).
 	async onSlackChimeIn(msg: SlackTurnMessage): Promise<void> {
-		return (await this.loadImpl()).onSlackChimeIn(this, msg)
+		return this.startSlackTurnFiber(msg, undefined, "chime")
 	}
 
 	override async onFiberRecovered(
 		context: FiberRecoveryContext,
 	): FiberRecoveryPromise {
+		if (context.name === SLACK_CHIME_FIBER_NAME) {
+			await hydrateSecrets(this.env)
+			const snapshot = parseSlackTurnFiberSnapshot(context.snapshot)
+			if (!snapshot) {
+				return { status: "error", error: "Invalid Slack chime recovery snapshot" }
+			}
+			// Finalize instead of re-running; it posts only if the answer turn had started.
+			if (!snapshot.replyMessageTs && !snapshot.approvalMessageTs) {
+				await (await this.loadImpl()).finalizeInterruptedSlackTurn(this, snapshot)
+			}
+			return { status: "completed", snapshot }
+		}
 		if (context.name !== SLACK_TURN_FIBER_NAME) {
 			return super.onFiberRecovered(context)
 		}
