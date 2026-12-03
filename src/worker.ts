@@ -13,10 +13,21 @@ import { bkkDate } from "./brain/reports/creative-overdue"
 import { buildCreativeReport, checkAsanaTasks, syncCreativeSheet } from "./brain/reports/creative-overdue-run"
 
 import { Sandbox as BaseSandbox } from "@cloudflare/sandbox"
+import { Container } from "@cloudflare/containers"
 
 // Model-written code sees client data, so it must not be able to send it anywhere.
 export class Sandbox extends BaseSandbox {
 	override enableInternet = false
+}
+// CLIProxyAPI in front of a Google AI subscription, for "sub/<id>" main models.
+// It needs the internet to reach Google; only the worker can reach it.
+export class SubscriptionProxy extends Container<Env> {
+	override defaultPort = 8317
+	override sleepAfter = "30m"
+	override enableInternet = true
+	override envVars = {
+		SUBSCRIPTION_AUTH_JSON: this.env.SUBSCRIPTION_AUTH_JSON ?? "",
+	}
 }
 export { CompanyBrainAgent } from "./brain/turn/agent"
 

@@ -93,6 +93,10 @@
 			{
 				"name": "Sandbox",
 				"class_name": "Sandbox"
+			},
+			{
+				"name": "SUBSCRIPTION_PROXY",
+				"class_name": "SubscriptionProxy"
 			}
 		]
 	},
@@ -108,6 +112,12 @@
 			"new_sqlite_classes": [
 				"Sandbox"
 			]
+		},
+		{
+			"tag": "v3",
+			"new_sqlite_classes": [
+				"SubscriptionProxy"
+			]
 		}
 	],
 	// ── Workers Paid ($5/mo) ─────────────────────────────────────────────────
@@ -122,6 +132,12 @@
 			"image": "./sandbox/Dockerfile",
 			"instance_type": "basic",
 			"max_instances": 20
+		},
+		{
+			"class_name": "SubscriptionProxy",
+			"image": "./subproxy/Dockerfile",
+			"instance_type": "basic",
+			"max_instances": 1
 		}
 	],
 	"unsafe": {
