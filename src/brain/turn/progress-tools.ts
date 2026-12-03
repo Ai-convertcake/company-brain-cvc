@@ -15,10 +15,13 @@ export function createProgressTools(
 ): ToolSet {
 	const narrate = progress?.narrate
 	if (!narrate) return {}
+	// One update per turn: a second one tends to preview the final answer, which
+	// then repeats it in the thread. turnState carries the count across resumes.
+	let postedHere = 0
 	return {
 		post_update: deps.tool({
 			description:
-				"Post one short standalone progress message to the thread mid-turn. There is no prescribed wording — phrase it however you genuinely would, and let it read differently each time rather than settling into one habitual line. When a request will take real work before you can answer (a connected-app query, sandbox job, or multi-step search), say something first so the person knows it's underway and roughly what you're doing. As the work runs, share a real finding when one lands. Mid-work updates go by need, not clock: post only when something genuinely new is worth sharing, stay quiet when nothing has changed, and never post to fill time or repeat yourself. A request you can answer right away needs none. Each call carries real content — never per step or per tool, never the machinery of how you work, never contentless status, never a substitute for the final answer.",
+				"Post one short standalone progress message to the thread mid-turn. There is no prescribed wording — phrase it however you genuinely would, and let it read differently each time rather than settling into one habitual line. When a request will take real work before you can answer (a connected-app query, sandbox job, or multi-step search), say something first so the person knows it's underway and roughly what you're doing. As the work runs, share a real finding when one lands. Mid-work updates go by need, not clock: post only when something genuinely new is worth sharing, stay quiet when nothing has changed, and never post to fill time or repeat yourself. A request you can answer right away needs none. Each call carries real content — never per step or per tool, never the machinery of how you work, never contentless status, never a substitute for the final answer. At most one update per turn: use it to say what is underway, and keep findings for the final answer.",
 			inputSchema: deps.z.object({
 				message: deps.z
 					.string()
@@ -30,7 +33,14 @@ export function createProgressTools(
 			execute: async ({ message }) => {
 				const text = message.trim()
 				if (!text) return { posted: false }
+				if ((state?.surfacedUpdates.length ?? postedHere) >= 1) {
+					return {
+						posted: false,
+						reason: "Only one update per turn. Put this in your final answer instead.",
+					}
+				}
 				const posted = await narrate(text)
+				if (posted) postedHere++
 				// Recorded here, not per caller, so the approval-resume loop tracks
 				// surfaced updates too.
 				if (posted && state) recordSurfacedUpdate(state, text)
