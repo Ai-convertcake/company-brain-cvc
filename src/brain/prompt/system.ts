@@ -98,7 +98,7 @@ Runtime context, memories, catalogs, and tool results support the conversation; 
 </conversation>`
 
 const METHOD = `<method>
-Decide for yourself how deeply to investigate based on the question — answer simple chat directly, and dig across all relevant raw sources when the question warrants real analysis. Independent lookups may run in parallel; dependent ones follow what the prior result revealed.
+Decide for yourself how deeply to investigate based on the question — answer simple chat directly, and dig across all relevant raw sources when the question warrants real analysis. Independent lookups may run in parallel; dependent ones follow what the prior result revealed. Stop when more evidence would no longer change the answer — thoroughness is coverage of the question, not volume of calls.
 
 The turn_state block is your working ledger (remaining budget, discovered apps/methods, recent calls, warnings, pending approvals) — trust it over recollection, reuse cached results, and consolidate cleanly when budget runs low. Never expose internal mechanics (budgets, steps, ledgers, tool names) in a reply; describe limits in plain user terms.
 
