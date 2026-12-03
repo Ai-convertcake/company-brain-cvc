@@ -5,12 +5,15 @@ import { BACKEND } from "@lib/api"
 
 const BASE = `${BACKEND}/brain/models`
 
-export type BrainModelRole = "main" | "triage"
+export type BrainModelRole = "main" | "fast" | "triage"
 export type BrainReasoningEffort = "auto" | "low" | "medium" | "high" | "xhigh"
-export type BrainReasoningKey = "mainEffort" | "triageEffort"
+export type BrainReasoningKey = "mainEffort" | "fastEffort" | "triageEffort"
 
-export type BrainModelConfig = Record<BrainModelRole, string> &
-	Partial<Record<BrainReasoningKey, BrainReasoningEffort>>
+export type BrainModelConfig = {
+	main: string
+	fast?: string | null
+	triage: string
+} & Partial<Record<BrainReasoningKey, BrainReasoningEffort>>
 
 export type BrainModelsResponse = {
 	resolved: BrainModelConfig

@@ -31,6 +31,7 @@ export const TRIAGE_MODEL = "claude-haiku-4.5" as const
 export const LEARNING_MODEL = "anthropic/claude-haiku-5.5" as const
 export const RESEARCH_MODEL = "grok-4.5" as const
 export const BRAIN_MAIN_EFFORT = "high" as const satisfies Effort
+export const BRAIN_FAST_EFFORT = "low" as const satisfies Effort
 export const BRAIN_TRIAGE_EFFORT = "low" as const satisfies Effort
 export const MAX_STEPS = 60
 export const CONTINUATION_MAX_STEPS = 30
@@ -67,6 +68,8 @@ export const BRAIN_MAIN_EFFORT_CHOICES = [
 export type BrainModelConfig = {
 	main?: BrainProfileModel
 	mainEffort?: Effort | "auto"
+	fast?: BrainProfileModel | null
+	fastEffort?: Effort
 	triage?: BrainProfileModel
 	triageEffort?: Effort
 }
@@ -103,15 +106,31 @@ export function resolveBrainMainEffort(
 	return resolveBrainEffort(metadata, "mainEffort", BRAIN_MAIN_EFFORT)
 }
 
+export function resolveBrainFastModel(
+	metadata: unknown,
+): BrainProfileModel | null {
+	const picked = readBrainModels(metadata).fast
+	if (!picked) return null
+	return (BRAIN_MAIN_MODEL_CHOICES as readonly string[]).includes(picked) ||
+		(BRAIN_TRIAGE_MODEL_CHOICES as readonly string[]).includes(picked) ||
+		isOpenRouterModelId(picked)
+		? picked
+		: null
+}
+
 function resolveBrainEffort(
 	metadata: unknown,
-	key: "mainEffort" | "triageEffort",
+	key: "mainEffort" | "fastEffort" | "triageEffort",
 	fallback: Effort,
 ): Effort {
 	const picked = readBrainModels(metadata)[key]
 	return picked && (BRAIN_EFFORT_CHOICES as readonly string[]).includes(picked)
 		? (picked as Effort)
 		: fallback
+}
+
+export function resolveBrainFastEffort(metadata: unknown): Effort {
+	return resolveBrainEffort(metadata, "fastEffort", BRAIN_FAST_EFFORT)
 }
 
 export function resolveBrainTriageModel(metadata: unknown): BrainProfileModel {
@@ -169,6 +188,18 @@ export function resolveBrainMainProfile(
 	return createModelProfile(
 		resolveBrainMainModel(metadata),
 		resolveBrainMainEffort(metadata, agentMainEffort, effortOverride),
+	)
+}
+
+export function resolveBrainFastProfile(
+	metadata: unknown,
+	effortOverride?: Effort,
+): ModelProfile | null {
+	const fastModel = resolveBrainFastModel(metadata)
+	if (!fastModel) return null
+	return createModelProfile(
+		fastModel,
+		effortOverride ?? resolveBrainFastEffort(metadata),
 	)
 }
 

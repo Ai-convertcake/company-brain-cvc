@@ -74,25 +74,41 @@ const ROWS: {
 	title: string
 	help: string
 	effortHelp: string
+	optional?: boolean
 }[] = [
 	{
 		role: "main",
 		effortKey: "mainEffort",
-		title: "Answers",
-		help: "Writes the replies your brain sends in Slack.",
+		title: "Answers (Deep / Default)",
+		help: "Handles complex analysis, strategy, files, and any question when Quick answers is off.",
 		effortHelp: "Deeper thinking gives better answers but takes longer.",
+	},
+	{
+		role: "fast",
+		effortKey: "fastEffort",
+		title: "Quick answers (Optional)",
+		help: "Auto-selected for simple lookups, links, and chat. Leave off to always use Answers.",
+		effortHelp: "Lighter thinking keeps quick answers snappy.",
+		optional: true,
 	},
 	{
 		role: "triage",
 		effortKey: "triageEffort",
 		title: "When to reply",
-		help: "Decides whether and how the brain responds to a message.",
+		help: "Decides whether and how the brain responds, and routes ambiguous questions.",
 		effortHelp:
 			"Deeper thinking routes messages more carefully but takes longer.",
 	},
 ]
 
-type FullConfig = Required<BrainModelConfig>
+type FullConfig = {
+	main: string
+	fast: string | null
+	triage: string
+	mainEffort: BrainReasoningEffort
+	fastEffort: BrainReasoningEffort
+	triageEffort: BrainReasoningEffort
+}
 
 type PresetDef = {
 	id: string
@@ -124,8 +140,10 @@ const PRESETS: PresetDef[] = [
 			main: choices.main.includes("grok-4-fast")
 				? "grok-4-fast"
 				: defaults.main,
+			fast: null,
 			triage: defaults.triage,
 			mainEffort: pickEffort(choices.mainEffort, "low", "low"),
+			fastEffort: pickEffort(choices.fastEffort, "low", "low"),
 			triageEffort: pickEffort(choices.triageEffort, "low", "low"),
 		}),
 	},
@@ -135,8 +153,10 @@ const PRESETS: PresetDef[] = [
 		description: "Our recommended mix of speed and answer quality.",
 		build: (defaults) => ({
 			main: defaults.main,
+			fast: null,
 			triage: defaults.triage,
 			mainEffort: defaults.mainEffort ?? "high",
+			fastEffort: defaults.fastEffort ?? "low",
 			triageEffort: defaults.triageEffort ?? "low",
 		}),
 	},
@@ -146,14 +166,23 @@ const PRESETS: PresetDef[] = [
 		description: "Deepest answers. Slower, and costs more per reply.",
 		build: (defaults, choices) => ({
 			main: defaults.main,
+			fast: null,
 			triage: defaults.triage,
 			mainEffort: pickEffort(choices.mainEffort, "xhigh", "high"),
+			fastEffort: pickEffort(choices.fastEffort, "low", "low"),
 			triageEffort: pickEffort(choices.triageEffort, "medium", "low"),
 		}),
 	},
 ]
 
-const CONFIG_KEYS = ["main", "triage", "mainEffort", "triageEffort"] as const
+const CONFIG_KEYS = [
+	"main",
+	"fast",
+	"triage",
+	"mainEffort",
+	"fastEffort",
+	"triageEffort",
+] as const
 
 const extraHighIsBounded = (model: string): boolean =>
 	model.startsWith("grok-") || model.startsWith("gpt-")
@@ -183,13 +212,15 @@ function ModelPicker({
 	options,
 	defaultModel,
 	disabled,
+	optional,
 	onChange,
 }: {
-	value: string
+	value: string | null
 	options: string[]
-	defaultModel?: string
+	defaultModel?: string | null
 	disabled: boolean
-	onChange: (model: string) => void
+	optional?: boolean
+	onChange: (model: string | null) => void
 }) {
 	const [open, setOpen] = useState(false)
 	return (
@@ -205,7 +236,11 @@ function ModelPicker({
 					)}
 				>
 					<span className="truncate">
-						{value ? labelFor(value) : "Select a model…"}
+						{value
+							? labelFor(value)
+							: optional
+								? "Off (always use main model)"
+								: "Select a model…"}
 					</span>
 					<ChevronDown className="size-3.5 shrink-0 text-[#8B929E]" />
 				</button>
@@ -227,6 +262,19 @@ function ModelPicker({
 							No models found.
 						</CommandEmpty>
 						<CommandGroup>
+							{optional ? (
+								<CommandItem
+									key="__off__"
+									value="off always use main model"
+									className={commandItemClass}
+									onSelect={() => {
+										onChange(null)
+										setOpen(false)
+									}}
+								>
+									Off (always use main model)
+								</CommandItem>
+							) : null}
 							{options.map((id) => (
 								<CommandItem
 									key={id}
@@ -289,8 +337,8 @@ export default function CompanyBrainModels({
 	const defaults = modelsQuery.data?.defaults
 	const choices = modelsQuery.data?.choices
 
-	const valueFor = (role: BrainModelRole): string =>
-		draft[role] ?? resolved?.[role] ?? ""
+	const valueFor = (role: BrainModelRole): string | null =>
+		role in draft ? (draft[role] ?? null) : (resolved?.[role] ?? null)
 	const effortFor = (key: BrainReasoningKey): BrainReasoningEffort | "" =>
 		draft[key] ?? resolved?.[key] ?? defaults?.[key] ?? ""
 
@@ -298,7 +346,7 @@ export default function CompanyBrainModels({
 		if (!resolved) return false
 		return ROWS.some(({ role, effortKey }) => {
 			const modelChanged =
-				draft[role] !== undefined && draft[role] !== resolved[role]
+				role in draft && (draft[role] ?? null) !== (resolved[role] ?? null)
 			const effortChanged =
 				draft[effortKey] !== undefined &&
 				draft[effortKey] !== resolved[effortKey]
@@ -314,9 +362,12 @@ export default function CompanyBrainModels({
 	// Preset whose full config matches what's currently on screen (draft over saved).
 	const activePresetId = useMemo(() => {
 		if (!resolved) return null
-		const current: Record<string, string | undefined> = {}
+		const current: Record<string, string | null | undefined> = {}
 		for (const key of CONFIG_KEYS) {
-			current[key] = draft[key] ?? resolved[key] ?? defaults?.[key]
+			current[key] =
+				key in draft
+					? (draft[key] ?? null)
+					: (resolved[key] ?? defaults?.[key] ?? null)
 		}
 		return (
 			presets.find((p) =>
@@ -419,25 +470,26 @@ export default function CompanyBrainModels({
 
 					{advancedOpen || activePresetId === null ? (
 						<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-							{ROWS.map(({ role, effortKey, title, help, effortHelp }) => {
-								const options = choices?.[role] ?? []
-								const current = valueFor(role)
-								const availableEfforts = choices?.[effortKey] ?? []
-								const effortOptions = orderedEfforts(
-									role === "main"
-										? [
-												...new Set<BrainReasoningEffort>([
-													"auto",
-													...availableEfforts,
-												]),
-											]
-										: availableEfforts.filter((effort) => effort !== "auto"),
-								)
-								const currentEffort = effortFor(effortKey)
-								const isDefault =
-									defaults?.[role] === current &&
-									(effortOptions.length === 0 ||
-										defaults?.[effortKey] === currentEffort)
+							{ROWS.map(
+								({ role, effortKey, title, help, effortHelp, optional }) => {
+									const options = choices?.[role] ?? []
+									const current = valueFor(role)
+									const availableEfforts = choices?.[effortKey] ?? []
+									const effortOptions = orderedEfforts(
+										role === "main"
+											? [
+													...new Set<BrainReasoningEffort>([
+														"auto",
+														...availableEfforts,
+													]),
+												]
+											: availableEfforts.filter((effort) => effort !== "auto"),
+									)
+									const currentEffort = effortFor(effortKey)
+									const isDefault =
+										(defaults?.[role] ?? null) === current &&
+										(effortOptions.length === 0 ||
+											defaults?.[effortKey] === currentEffort)
 								return (
 									<div
 										key={role}
@@ -481,11 +533,12 @@ export default function CompanyBrainModels({
 												options={options}
 												defaultModel={defaults?.[role]}
 												disabled={disabled}
+												optional={optional}
 												onChange={(model) => updateDraft({ [role]: model })}
 											/>
 										</div>
 
-										{effortOptions.length > 0 ? (
+										{effortOptions.length > 0 && (!optional || current) ? (
 											<div className="flex flex-col gap-2">
 												<span className={fieldLabel}>Thinking depth</span>
 												<div className="flex w-full items-center gap-0.5 rounded-full bg-[#0D121A] p-0.5 shadow-[inset_1.5px_1.5px_4.5px_rgba(0,0,0,0.5)]">
@@ -527,7 +580,7 @@ export default function CompanyBrainModels({
 														? AUTO_EFFORT_HELP
 														: effortHelp}
 												</p>
-												{current.includes("/") ? (
+												{current?.includes("/") ? (
 													<p
 														className={cn(
 															dmSans125ClassName(),
@@ -538,7 +591,8 @@ export default function CompanyBrainModels({
 														OpenRouter.
 													</p>
 												) : null}
-												{currentEffort === "xhigh" &&
+												{current &&
+												currentEffort === "xhigh" &&
 												extraHighIsBounded(current) ? (
 													<p
 														className={cn(
@@ -582,8 +636,15 @@ export default function CompanyBrainModels({
 								onClick={() => {
 									const patch: Partial<BrainModelConfig> = {}
 									for (const { role, effortKey } of ROWS) {
-										if (draft[role] && draft[role] !== resolved?.[role]) {
-											patch[role] = draft[role]
+										if (
+											role in draft &&
+											(draft[role] ?? null) !== (resolved?.[role] ?? null)
+										) {
+											if (role === "fast") {
+												patch.fast = draft.fast ?? null
+											} else if (draft[role]) {
+												patch[role] = draft[role]
+											}
 										}
 										if (
 											draft[effortKey] &&

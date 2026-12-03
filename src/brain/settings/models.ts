@@ -6,6 +6,8 @@ import { isRecord } from "../turn/util"
 const BRAIN_MODEL_KEYS = [
 	"main",
 	"mainEffort",
+	"fast",
+	"fastEffort",
 	"triage",
 	"triageEffort",
 ] as const

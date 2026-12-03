@@ -7,12 +7,15 @@ import * as z from "zod"
 import { updateBrainModels } from "@/lib/brain/settings/models"
 import {
 	BRAIN_EFFORT_CHOICES,
+	BRAIN_FAST_EFFORT,
 	BRAIN_MAIN_EFFORT,
 	BRAIN_MAIN_EFFORT_CHOICES,
 	BRAIN_MAIN_MODEL_CHOICES,
 	BRAIN_MODEL,
 	BRAIN_TRIAGE_EFFORT,
 	BRAIN_TRIAGE_MODEL_CHOICES,
+	resolveBrainFastEffort,
+	resolveBrainFastModel,
 	resolveBrainMainEffort,
 	resolveBrainMainModel,
 	resolveBrainTriageEffort,
@@ -37,6 +40,14 @@ const openRouterModelId = z.string().regex(OPENROUTER_MODEL_ID_PATTERN)
 const BrainModelsSchema = z.object({
 	main: z.union([z.enum(BRAIN_MAIN_MODEL_CHOICES), openRouterModelId]).nullish(),
 	mainEffort: z.enum(BRAIN_MAIN_EFFORT_CHOICES).nullish(),
+	fast: z
+		.union([
+			z.enum(BRAIN_MAIN_MODEL_CHOICES),
+			z.enum(BRAIN_TRIAGE_MODEL_CHOICES),
+			openRouterModelId,
+		])
+		.nullish(),
+	fastEffort: z.enum(BRAIN_EFFORT_CHOICES).nullish(),
 	triage: z
 		.union([z.enum(BRAIN_TRIAGE_MODEL_CHOICES), openRouterModelId])
 		.nullish(),
@@ -54,6 +65,8 @@ function resolvedFor(metadata: unknown) {
 	return {
 		main: resolveBrainMainModel(metadata),
 		mainEffort: configuredMainEffort,
+		fast: resolveBrainFastModel(metadata),
+		fastEffort: resolveBrainFastEffort(metadata),
 		triage: resolveBrainTriageModel(metadata),
 		triageEffort: resolveBrainTriageEffort(metadata),
 	}
@@ -80,11 +93,19 @@ export const brainModelsRoutes = new Hono<AppContext>()
 			where: eq(schema.organization.id, org.id),
 		})
 		const openRouterModels = await listOpenRouterToolModels(c.env)
+		const fastFallbackChoices = [
+			...new Set([
+				...usableModels(c.env, BRAIN_TRIAGE_MODEL_CHOICES),
+				...usableModels(c.env, BRAIN_MAIN_MODEL_CHOICES),
+			]),
+		]
 		return c.json({
 			resolved: resolvedFor(row?.metadata),
 			defaults: {
 				main: BRAIN_MODEL,
 				mainEffort: BRAIN_MAIN_EFFORT,
+				fast: null,
+				fastEffort: BRAIN_FAST_EFFORT,
 				triage: TRIAGE_MODEL,
 				triageEffort: BRAIN_TRIAGE_EFFORT,
 			},
@@ -93,6 +114,8 @@ export const brainModelsRoutes = new Hono<AppContext>()
 					? openRouterModels
 					: usableModels(c.env, BRAIN_MAIN_MODEL_CHOICES),
 				mainEffort: BRAIN_MAIN_EFFORT_CHOICES,
+				fast: openRouterModels.length ? openRouterModels : fastFallbackChoices,
+				fastEffort: BRAIN_EFFORT_CHOICES,
 				triage: openRouterModels.length
 					? openRouterModels
 					: usableModels(c.env, BRAIN_TRIAGE_MODEL_CHOICES),

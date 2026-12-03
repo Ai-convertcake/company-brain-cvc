@@ -67,7 +67,11 @@ import {
 	runModelLoop,
 	type TurnAttempt,
 } from "./loop"
-import { resolveBrainMainProfile } from "./model-profile"
+import {
+	resolveBrainFastProfile,
+	resolveBrainMainProfile,
+} from "./model-profile"
+import { routeTurnModelProfile } from "./model-router"
 import {
 	buildPassiveInvocationContext,
 	isPassiveNoReply,
@@ -176,16 +180,33 @@ export async function computeTurn(
 	} = input
 	const deps = await getTurnDeps()
 	const env = envOverride ?? brainAgent(agent).env
-	const profile = resolveBrainMainProfile(
+	const mainProfile = resolveBrainMainProfile(
 		org.metadata,
 		agentMainEffort,
 		effortOverride,
 	)
+	const fastProfile = resolveBrainFastProfile(org.metadata, effortOverride)
 	const abortSignal = options?.abortSignal
 	throwIfAborted(abortSignal)
+	const routed = await routeTurnModelProfile({
+		env,
+		orgMetadata: org.metadata,
+		mainProfile,
+		fastProfile,
+		question,
+		hasAttachments: attachmentParts.length > 0,
+		scheduledRun: Boolean(scheduledRun),
+		abortSignal,
+	})
+	const profile = routed.profile
 	const capture: TurnCapture = { memory: null, connect: null }
 	const telemetry = createBrainTurnTelemetry(org.id, userId, obs, profile.name)
 	const traceId = telemetry.traceId
+	if (routed.reason !== "fast_disabled") {
+		console.log(
+			`[company-brain][${traceId}] model-router tier=${routed.tier} model=${profile.name} reason=${routed.reason}`,
+		)
+	}
 	const costLedger = new BrainCostLedger()
 	// Pacing clock: when the person last saw a message, and whether they've heard
 	// anything at all. Reset when the model posts, so silence during long tool
