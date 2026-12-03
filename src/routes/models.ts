@@ -22,6 +22,7 @@ import {
 import {
 	availableProviders,
 	listOpenRouterToolModels,
+	listSubscriptionModels,
 } from "@/lib/brain/turn/brain-model"
 import { isRecord } from "@/lib/brain/turn/util"
 import {
@@ -79,7 +80,10 @@ export const brainModelsRoutes = new Hono<AppContext>()
 		const row = await db(c.env).query.organization.findFirst({
 			where: eq(schema.organization.id, org.id),
 		})
-		const openRouterModels = await listOpenRouterToolModels(c.env)
+		const [openRouterModels, subscriptionModels] = await Promise.all([
+			listOpenRouterToolModels(c.env),
+			listSubscriptionModels(c.env),
+		])
 		return c.json({
 			resolved: resolvedFor(row?.metadata),
 			defaults: {
@@ -89,9 +93,12 @@ export const brainModelsRoutes = new Hono<AppContext>()
 				triageEffort: BRAIN_TRIAGE_EFFORT,
 			},
 			choices: {
-				main: openRouterModels.length
-					? openRouterModels
-					: usableModels(c.env, BRAIN_MAIN_MODEL_CHOICES),
+				main: [
+					...subscriptionModels,
+					...(openRouterModels.length
+						? openRouterModels
+						: usableModels(c.env, BRAIN_MAIN_MODEL_CHOICES)),
+				],
 				mainEffort: BRAIN_MAIN_EFFORT_CHOICES,
 				triage: openRouterModels.length
 					? openRouterModels

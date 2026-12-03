@@ -72,6 +72,69 @@ export function openRouterModelId(modelName: SupportedModel): string {
 	return `${OPENROUTER_VENDOR[provider]}/${canonicalName ?? modelName}`
 }
 
+// "sub/<model>" main models go to an OpenAI-compatible proxy in front of a
+// subscription (e.g. CLIProxyAPI with an Antigravity login) instead of OpenRouter.
+const SUBSCRIPTION_PREFIX = "sub/"
+
+export function isSubscriptionModelId(name: unknown): name is string {
+	return typeof name === "string" && name.startsWith(SUBSCRIPTION_PREFIX)
+}
+
+function hasSubscriptionProxy(env: Env): boolean {
+	return Boolean(env.SUBSCRIPTION_PROXY && env.SUBSCRIPTION_AUTH_JSON?.trim())
+}
+
+// The host is a placeholder: requests go to the container through its binding.
+const SUBSCRIPTION_BASE_URL = "http://subscription-proxy/v1"
+
+function subscriptionFetch(env: Env): typeof fetch {
+	return async (input, init) => {
+		const request = new Request(input, init)
+		// One shared proxy; importing @cloudflare/containers here would pull cloudflare:workers into tests.
+		const proxy = env.SUBSCRIPTION_PROXY!
+		const stub = proxy.get(proxy.idFromName("subscription-proxy"))
+		// A container that just woke answers before it has loaded its models
+		// ("unknown provider for model"); give it a few seconds.
+		for (let attempt = 0; ; attempt++) {
+			const res = await stub.fetch(request.clone())
+			if (res.status !== 400 || attempt >= 4) return res
+			const body = await res.clone().text()
+			if (!body.includes("unknown provider")) return res
+			await new Promise((resolve) => setTimeout(resolve, 1_500))
+		}
+	}
+}
+
+function subscriptionModel(modelName: string, env: Env) {
+	return createOpenAI({
+		name: "subscription",
+		// ponytail: fixed key, the container has no public route; add a secret if that changes.
+		apiKey: "internal",
+		baseURL: SUBSCRIPTION_BASE_URL,
+		fetch: subscriptionFetch(env),
+	}).chat(modelName.slice(SUBSCRIPTION_PREFIX.length))
+}
+
+/** The proxy's models as "sub/<id>", or [] when it is not set up or not reachable. */
+export async function listSubscriptionModels(env: Env): Promise<string[]> {
+	if (!hasSubscriptionProxy(env)) return []
+	try {
+		const res = await subscriptionFetch(env)(`${SUBSCRIPTION_BASE_URL}/models`, {
+			headers: { Authorization: "Bearer internal" },
+			// A cold container takes a few seconds to start.
+			signal: AbortSignal.timeout(20_000),
+		})
+		if (!res.ok) return []
+		const body = (await res.json()) as { data?: { id?: unknown }[] }
+		return (body.data ?? []).flatMap((model) =>
+			typeof model.id === "string" ? [`${SUBSCRIPTION_PREFIX}${model.id}`] : [],
+		)
+	} catch (error) {
+		console.warn("[company-brain] subscription proxy /models failed:", error)
+		return []
+	}
+}
+
 function openRouterModel(modelName: BrainProfileModel, apiKey: string, env: Env) {
 	return createOpenAI({
 		name: "openrouter",
@@ -123,7 +186,9 @@ function resolveModel(
 	env: Env,
 ): BrainProfileModel {
 	const { provider } = getModelInfo(modelName)
-	const reachable = isOpenRouterModelId(modelName)
+	const reachable = isSubscriptionModelId(modelName)
+		? hasSubscriptionProxy(env)
+		: isOpenRouterModelId(modelName)
 		? Boolean(openRouterKey(env))
 		: canReach(provider, env)
 	if (reachable) return modelName
@@ -154,6 +219,7 @@ export function brainProviderModel(
 	env: Env,
 	apiKeyOverride?: string,
 ): LanguageModel {
+	if (isSubscriptionModelId(modelName)) return subscriptionModel(modelName, env)
 	if (isOpenRouterModelId(modelName)) {
 		return openRouterModel(modelName, openRouterKey(env) ?? "", env)
 	}

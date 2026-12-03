@@ -28,6 +28,14 @@ interface Env {
 	AI_GATEWAY_TOKEN?: string
 }
 
+/** Optional subscription proxy: main models named "sub/<id>" run on it. */
+interface Env {
+	/** CLIProxyAPI container (subproxy/Dockerfile), reached only through this binding. */
+	SUBSCRIPTION_PROXY?: DurableObjectNamespace<import("./src/worker").SubscriptionProxy>
+	/** base64 of the proxy's Antigravity auth file (from `cli-proxy-api -antigravity-login`). */
+	SUBSCRIPTION_AUTH_JSON?: string
+}
+
 interface Env {
 	/** Single-workspace bot token, for running without the OAuth install flow. */
 	SLACK_BOT_TOKEN?: string
